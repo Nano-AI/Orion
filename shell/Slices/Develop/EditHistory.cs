@@ -11,7 +11,8 @@ namespace OrionShell.Develop;
 /// `engine.edit(label)`; here every settled render is a candidate, so a panel
 /// cannot forget to record itself. A drag settles once, at its full render.
 /// The label is the control's (CropEdit.Commit) when one said, otherwise the
-/// fields that moved; edits under one label within 0.6 s are one step.
+/// fields that moved; a step joins the last one under its label when its render
+/// started within 0.6 s of that one settling.
 ///
 /// Also `resetEdits` (Engine+Document.swift): the defaults are the state a
 /// photo first opened in, which is the shim's as-shot look.
@@ -23,7 +24,7 @@ static partial class EditHistory {
     /// Photos whose history is kept once left. An entry is a few kilobytes of floats,
     /// so twenty full histories are a few megabytes; the cache keeps no more pictures.
     const int Kept = 20;
-    static readonly TimeSpan Coalesce = TimeSpan.FromSeconds(0.6);
+    internal static readonly TimeSpan Coalesce = TimeSpan.FromSeconds(0.6);
     /// View state the crop tab writes, not edits: Swift keeps them out of DevelopState.
     /// And spot_count, which the spots row below carries with the spots themselves:
     /// written back by name after SpotModel.Replace, a stale count undid the restore.
@@ -39,6 +40,9 @@ static partial class EditHistory {
     static readonly List<(string Photo, List<Entry> Entries, int Position)> _kept = new();
     static string? _label;
     static readonly Dictionary<string, Entry> _defaults = new();
+    /// When the render now settling started: Record measures the pause before it,
+    /// so a slow render does not split a step.
+    static DateTime _began;
 
     static EngineModel E => EngineModel.Shared;
     public static event Action? Changed;
@@ -54,6 +58,7 @@ static partial class EditHistory {
         _ = Masks.MaskGroup.Shared;   // and the mask rows reread on open first, for the same reason
         E.Opened += Opened;
         E.Rendered += Settle;
+        E.Rendering += () => _began = DateTime.Now;
         // The shell opens its first photo before it builds the window that first asks.
         if (E.Handle != 0) Opened();
     }
@@ -193,7 +198,7 @@ static partial class EditHistory {
         if (_position < _entries.Count - 1) _entries.RemoveRange(_position + 1, _entries.Count - _position - 1);
         var now = DateTime.Now;
         var last = _entries[^1];
-        if (last.Label == label && now - last.Time < Coalesce) {
+        if (last.Label == label && _began - last.Time < Coalesce) {
             _entries[^1] = new Entry(label, state, masks, now);
         } else {
             _entries.Add(new Entry(label, state, masks, now));
