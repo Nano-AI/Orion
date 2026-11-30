@@ -3,7 +3,7 @@
 Where the project stands and what comes next.
 Keep it to this page: history is `git log`, work is [GitHub issues](https://github.com/Nano-AI/Orion/issues).
 
-**Updated:** 2026-11-27
+**Updated:** 2026-11-28
 
 ## Where it stands
 
@@ -63,7 +63,7 @@ A Metal command buffer dropped before its commit now ends its encoder, where Met
 - A path-masked photo opened in alpha 2 shows the mask as empty, and an edit there drops the path.
 - Two wall-clock checks each failed once on GitHub's macOS runners on release day and passed on a re-run: the selftest's "four renders each 200 ms long" (`SelfTest.Layout.cs`) and orion-tests' "node times sum to within a factor of 3" on Dawn.
 - `ParityChecks`' photo half (31 checks) runs in the gates since `FilteredSteps` waits for the photo it reopens; before that, `SelfTest.Parity.cs:27` returned while that photo was still decoding.
-  Three of its checks fail on Windows and are skipped there, issue 88.
+  Two of its checks fail on Windows and are skipped there, issue 88.
 - `shell/bin-native/present_test` cannot open a RAW by a relative path, which is what `open-pr.sh` passes by default: set `ORION_SAMPLES` to an absolute folder.
 - `samples/_PIC8095.ARW` has people in the plaza at its base: fine as a test frame, never for a published render.
 - Most mask selftest checks need a lit sample: the radial, brush, path bulge and path feather checks want +10 of 255 at fixed points, which a dark subject never gives though the masks work (the bulge reads 9.6 on `underexposedsubject.ARW`).
