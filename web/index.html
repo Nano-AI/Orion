@@ -1,329 +1,671 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Orion, a free RAW photo editor for Mac, Windows and Linux</title>
-<meta name="description" content="A free RAW photo editor for Mac, Windows and Linux: a live preview while you drag, full resolution when you let go. No subscription. Source on GitHub.">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0b0b0c">
-<meta property="og:title" content="Orion, a free RAW photo editor for Mac, Windows and Linux">
-<meta property="og:description" content="RAW editing at full resolution, without a subscription. Alpha downloads and source on GitHub.">
-<meta property="og:image" content="https://bankoti.dev/Orion/img/og-image.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Orion. Dramatic edits, made easy. A RAW photo editor. The Orion icon, a fir under the three stars of Orion's Belt, beside the word ORION over dusk-blue hills.">
-<meta property="og:url" content="https://bankoti.dev/Orion/">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Orion">
-<meta property="og:locale" content="en_US">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://bankoti.dev/Orion/img/og-image.png">
-<meta name="twitter:image:alt" content="Orion. Dramatic edits, made easy. A RAW photo editor. The Orion icon, a fir under the three stars of Orion's Belt, beside the word ORION over dusk-blue hills.">
-<link rel="canonical" href="https://bankoti.dev/Orion/">
-<!-- Orion's icons, from brand/ (decision #407) -->
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="manifest" href="site.webmanifest">
-<link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/Archivo-var.woff2">
-<link rel="preload" as="image" type="image/avif" imagesrcset="img/app-ev3-1200.avif 1200w, img/app-ev3-1800.avif 1800w" imagesizes="(max-width: 1280px) 94vw, 1200px" fetchpriority="high">   <!-- AVIF only, no href: a browser without AVIF skips it and fetches the JPEG through <picture>, so nothing is fetched twice -->
-<script>   /* before the first paint, so nothing is redrawn when the scripts arrive: html.js lays out the controls they drive, and html.os-mac, os-windows, os-linux or os-phone (?os= to preview one) picks the words and the download for this visitor. The same block is in both pages. */
-(function (html, nav, asked) {
-  var platform = (nav.userAgentData && nav.userAgentData.platform) || nav.platform || '';
-  var os = /^(mac|intel|windows|linux|phone)$/.test(asked) ? asked
-    : /iPhone|iPad|iPod|Android/i.test(nav.userAgent) || (/Mac/i.test(platform) && nav.maxTouchPoints > 1) ? 'phone'   // iPadOS reports a Mac, with touch
-    : /Mac/i.test(platform) ? 'mac' : /Win/i.test(platform) ? 'windows' : /Linux|X11/i.test(platform) ? 'linux' : '';
-  html.classList.add('js');
-  if (os) html.classList.add('os-' + os);
-})(document.documentElement, navigator, new URLSearchParams(location.search).get('os'));
-</script>
-<link rel="stylesheet" href="css/tokens.css">
-<link rel="stylesheet" href="css/base.css">
-<link rel="stylesheet" href="css/home.css">
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  "@id": "https://bankoti.dev/Orion/#app",
-  "name": "Orion",
-  "description": "A free RAW photo editor for Mac, Windows and Linux: a live preview while you drag, full resolution the moment you let go. No subscription or account.",
-  "operatingSystem": "macOS 14 or later, Windows 10 or later, Linux",
-  "applicationCategory": "PhotographyApplication",
-  "applicationSubCategory": "RAW photo editor",
-  "url": "https://bankoti.dev/Orion/",
-  "downloadUrl": "https://bankoti.dev/Orion/download/",
-  "releaseNotes": "https://github.com/Nano-AI/Orion/releases",
-  "isAccessibleForFree": true,
-  "offers": {
-    "@type": "Offer",
-    "price": 0,
-    "priceCurrency": "USD"
-  },
-  "image": "https://bankoti.dev/Orion/img/og-image.png",
-  "screenshot": "https://bankoti.dev/Orion/img/app-ev3-1800.jpg",
-  "featureList": [
-    "Exposure, contrast, highlights, shadows, whites, blacks",
-    "White balance, color grading, tone curves",
-    "Film looks from any .cube file",
-    "Haze removal, clarity, shadow recovery",
-    "Noise reduction, sharpening, color mixer",
-    "Spot and blemish removal",
-    "Distortion and vignetting for 1,558 lenses",
-    "Perspective and keystone correction",
-    "Gradient, radial, brush, brightness and color masks",
-    "Selecting a subject, a person or a sky",
-    "Presets, and copying settings between photos",
-    "Export at 8 or 16 bits, resized, sharpened for screen or print"
-  ],
-  "author": {
-    "@type": "Organization",
-    "name": "Nano-AI",
-    "url": "https://github.com/Nano-AI"
-  }
-}
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  "@id": "https://bankoti.dev/Orion/#website",
-  "name": "Orion",
-  "url": "https://bankoti.dev/Orion/"
-}
-</script>
-</head>
-<body>
-<a class="skip" href="#main">Skip to content</a>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Orion, a free RAW photo editor for Mac, Windows and Linux</title>
+    <meta
+      name="description"
+      content="A free RAW photo editor for Mac, Windows and Linux: a live preview while you drag, full resolution when you let go. No subscription. Source on GitHub."
+    />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0b0b0c" />
+    <meta
+      property="og:title"
+      content="Orion, a free RAW photo editor for Mac, Windows and Linux"
+    />
+    <meta
+      property="og:description"
+      content="RAW editing at full resolution, without a subscription. Alpha downloads and source on GitHub."
+    />
+    <meta
+      property="og:image"
+      content="https://bankoti.dev/Orion/img/og-image.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Orion. Dramatic edits, made easy. A RAW photo editor. The Orion icon, a fir under the three stars of Orion's Belt, beside the word ORION over dusk-blue hills."
+    />
+    <meta property="og:url" content="https://bankoti.dev/Orion/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Orion" />
+    <meta property="og:locale" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:image"
+      content="https://bankoti.dev/Orion/img/og-image.png"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="Orion. Dramatic edits, made easy. A RAW photo editor. The Orion icon, a fir under the three stars of Orion's Belt, beside the word ORION over dusk-blue hills."
+    />
+    <link rel="canonical" href="https://bankoti.dev/Orion/" />
+    <!-- Orion's icons, from brand/ (decision #407) -->
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="manifest" href="site.webmanifest" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="fonts/Archivo-var.woff2"
+    />
+    <link
+      rel="preload"
+      as="image"
+      type="image/webp"
+      href="img/launch/final.webp"
+      imagesizes="(max-width: 1280px) 94vw, 1200px"
+      fetchpriority="high"
+    />
+    <script>
+      /* before the first paint, so nothing is redrawn when the scripts arrive: html.js lays out the controls they drive, and html.os-mac, os-windows, os-linux or os-phone (?os= to preview one) picks the words and the download for this visitor. The same block is in both pages. */
+      (function (html, nav, asked) {
+        var platform =
+          (nav.userAgentData && nav.userAgentData.platform) ||
+          nav.platform ||
+          "";
+        var os = /^(mac|intel|windows|linux|phone)$/.test(asked)
+          ? asked
+          : /iPhone|iPad|iPod|Android/i.test(nav.userAgent) ||
+              (/Mac/i.test(platform) && nav.maxTouchPoints > 1)
+            ? "phone" // iPadOS reports a Mac, with touch
+            : /Mac/i.test(platform)
+              ? "mac"
+              : /Win/i.test(platform)
+                ? "windows"
+                : /Linux|X11/i.test(platform)
+                  ? "linux"
+                  : "";
+        html.classList.add("js");
+        if (os) html.classList.add("os-" + os);
+      })(
+        document.documentElement,
+        navigator,
+        new URLSearchParams(location.search).get("os"),
+      );
+    </script>
+    <link rel="stylesheet" href="css/tokens.css" />
+    <link rel="stylesheet" href="css/base.css" />
 
-<header class="nav">
-  <div class="wrap nav__in">
-    <a class="nav__mark" href="#top" aria-label="Orion, home"><img src="img/orion-symbol.svg" width="32" height="32" alt="" aria-hidden="true">Orion</a>
-    <nav class="nav__nav" aria-label="Sections">
-      <ul class="nav__links" id="nav-links">
-        <li><a href="#raw">RAW</a></li>
-        <li><a href="#files">Your files</a></li>
-        <li><a href="#claude">Claude</a></li>
-        <li><a href="#build">Features</a></li>
-      </ul>
-    </nav>
-    <a class="btn nav__cta" href="download/"><span class="for-mac">Download for Mac</span><span class="for-any">Download</span></a>
-    <button class="nav__toggle" type="button" aria-expanded="false" aria-controls="nav-links" aria-label="Menu"><span></span></button>
-  </div>
-</header>
-
-<main id="main">
-
-<section class="hero" id="top" aria-labelledby="hero-title">
-  <div class="wrap hero__copy">
-    <img class="hero__mark" src="img/orion-symbol.svg" width="96" height="96" alt="" aria-hidden="true">
-    <h1 class="h1" id="hero-title">Fast RAW editing for free</h1>
-    <p class="lede">The RAW editor that keeps up with you: <b>a live Exposure preview in under 20&nbsp;ms</b>, your originals untouched. <b>No subscription, no account.</b></p>
-    <div class="hero__cta">
-      <a class="btn btn--xl" href="download/"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg><span class="for-mac">Download for Mac</span><span class="for-any">Download</span></a>
-      <a class="btn btn--xl btn--ghost" href="https://github.com/Nano-AI/Orion"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5m-2.5-13-3 16"/></svg>Source code</a>
-    </div>
-    <p class="mono hero__req">Alpha &middot; macOS 14+ on Apple silicon &middot; Windows 10+ x64 &middot; Linux x64, glibc 2.35+</p>
-  </div>
-
-  <!-- The app on a plate: one of its own photographs, rounded, with the window
-       centred on it. Seven real renders of the same raw at seven exposures:
-       dragging Exposure (the app's own slider, or the control under the plate)
-       crossfades between them. -->
-  <div class="stage">
-    <div class="aurora aurora--core" aria-hidden="true"><div class="aurora__core"></div><span></span><span></span><span></span><span></span><span></span></div>
-    <div class="stage__in">
-      <figure class="stage__window" data-sweep data-evs="-1.5,-1,-0.5,0,0.5,1,1.5">
-        <picture>
-          <source type="image/avif" srcset="img/app-ev0-1200.avif 1200w, img/app-ev0-1800.avif 1800w" sizes="(max-width: 1280px) 94vw, 1200px">
-          <img src="img/app-ev0-1800.jpg" srcset="img/app-ev0-1200.jpg 1200w, img/app-ev0-1800.jpg 1800w" sizes="(max-width: 1280px) 94vw, 1200px" width="1800" height="1125" alt="" aria-hidden="true" decoding="async" fetchpriority="low">
-        </picture>
-        <picture>
-          <source type="image/avif" srcset="img/app-ev1-1200.avif 1200w, img/app-ev1-1800.avif 1800w" sizes="(max-width: 1280px) 94vw, 1200px">
-          <img src="img/app-ev1-1800.jpg" srcset="img/app-ev1-1200.jpg 1200w, img/app-ev1-1800.jpg 1800w" sizes="(max-width: 1280px) 94vw, 1200px" width="1800" height="1125" alt="" aria-hidden="true" decoding="async" fetchpriority="low">
-        </picture>
-        <picture>
-          <source type="image/avif" srcset="img/app-ev2-1200.avif 1200w, img/app-ev2-1800.avif 1800w" sizes="(max-width: 1280px) 94vw, 1200px">
-          <img src="img/app-ev2-1800.jpg" srcset="img/app-ev2-1200.jpg 1200w, img/app-ev2-1800.jpg 1800w" sizes="(max-width: 1280px) 94vw, 1200px" width="1800" height="1125" alt="" aria-hidden="true" decoding="async" fetchpriority="low">
-        </picture>
-        <picture>
-          <source type="image/avif" srcset="img/app-ev3-1200.avif 1200w, img/app-ev3-1800.avif 1800w" sizes="(max-width: 1280px) 94vw, 1200px">
-          <img src="img/app-ev3-1800.jpg" srcset="img/app-ev3-1200.jpg 1200w, img/app-ev3-1800.jpg 1800w" sizes="(max-width: 1280px) 94vw, 1200px" width="1800" height="1125" fetchpriority="high" decoding="async"
-               alt="Orion's window: a night photograph of cars outside a showroom, with the Light panel's white balance and exposure sliders beside it.">
-        </picture>
-        <picture>
-          <source type="image/avif" srcset="img/app-ev4-1200.avif 1200w, img/app-ev4-1800.avif 1800w" sizes="(max-width: 1280px) 94vw, 1200px">
-          <img src="img/app-ev4-1800.jpg" srcset="img/app-ev4-1200.jpg 1200w, img/app-ev4-1800.jpg 1800w" sizes="(max-width: 1280px) 94vw, 1200px" width="1800" height="1125" alt="" aria-hidden="true" decoding="async" fetchpriority="low">
-        </picture>
-        <picture>
-          <source type="image/avif" srcset="img/app-ev5-1200.avif 1200w, img/app-ev5-1800.avif 1800w" sizes="(max-width: 1280px) 94vw, 1200px">
-          <img src="img/app-ev5-1800.jpg" srcset="img/app-ev5-1200.jpg 1200w, img/app-ev5-1800.jpg 1800w" sizes="(max-width: 1280px) 94vw, 1200px" width="1800" height="1125" alt="" aria-hidden="true" decoding="async" fetchpriority="low">
-        </picture>
-        <picture>
-          <source type="image/avif" srcset="img/app-ev6-1200.avif 1200w, img/app-ev6-1800.avif 1800w" sizes="(max-width: 1280px) 94vw, 1200px">
-          <img src="img/app-ev6-1800.jpg" srcset="img/app-ev6-1200.jpg 1200w, img/app-ev6-1800.jpg 1800w" sizes="(max-width: 1280px) 94vw, 1200px" width="1800" height="1125" alt="" aria-hidden="true" decoding="async" fetchpriority="low">
-        </picture>
-        <input class="stage__grab" type="range" min="-5" max="5" step="0.01" value="0" aria-label="Exposure, on the app's own slider">
-      </figure>
-      <div class="stage__ctl">
-        <span class="stage__name">Exposure</span>
-        <input class="range" type="range" min="0" max="6" step="0.01" value="3" aria-label="Exposure">
-        <output class="stage__val" data-sweep-val>0.00 EV</output>
+    <link rel="stylesheet" href="css/orion.css" />
+    <link rel="stylesheet" href="css/depth.css" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "@id": "https://bankoti.dev/Orion/#app",
+        "name": "Orion",
+        "description": "A free RAW photo editor for Mac, Windows and Linux: a live preview while you drag, full resolution the moment you let go. No subscription or account.",
+        "operatingSystem": "macOS 14 or later, Windows 10 or later, Linux",
+        "applicationCategory": "PhotographyApplication",
+        "applicationSubCategory": "RAW photo editor",
+        "url": "https://bankoti.dev/Orion/",
+        "downloadUrl": "https://bankoti.dev/Orion/download/",
+        "releaseNotes": "https://github.com/Nano-AI/Orion/releases",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": 0,
+          "priceCurrency": "USD"
+        },
+        "image": "https://bankoti.dev/Orion/img/og-image.png",
+        "screenshot": "https://bankoti.dev/Orion/img/launch/app-final.webp",
+        "featureList": [
+          "Exposure, contrast, highlights, shadows, whites, blacks",
+          "White balance, color grading, tone curves",
+          "Film looks from any .cube file",
+          "Haze removal, clarity, shadow recovery",
+          "Noise reduction, sharpening, color mixer",
+          "Spot and blemish removal",
+          "Distortion and vignetting for 1,558 lenses",
+          "Perspective and keystone correction",
+          "Gradient, radial, brush, brightness and color masks",
+          "Selecting a subject, a person or a sky",
+          "Presets, and copying settings between photos",
+          "Export at 8 or 16 bits, resized, sharpened for screen or print"
+        ],
+        "author": {
+          "@type": "Organization",
+          "name": "Nano-AI",
+          "url": "https://github.com/Nano-AI"
+        }
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "@id": "https://bankoti.dev/Orion/#website",
+        "name": "Orion",
+        "url": "https://bankoti.dev/Orion/"
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <!-- Orion's own icons, from shell/Shared/Icons.cs: 24 grid, one 1.6 stroke, round ends -->
+    <svg class="sprite" aria-hidden="true">
+      <symbol id="i-stack" viewBox="0 0 24 24"><path d="M8,8 H20 V20 H8 Z M5,16 V5 H16" /></symbol>
+      <symbol id="i-curve" viewBox="0 0 24 24"><path d="M3,3 V21 H21 M5,19 C11,19 9,5 20,5" /></symbol>
+      <symbol id="i-grade" viewBox="0 0 24 24"><path d="M12,3.5 A4.5,4.5 0 1 0 12,12.5 A4.5,4.5 0 1 0 12,3.5 M8.5,10 A4.5,4.5 0 1 0 8.5,19 A4.5,4.5 0 1 0 8.5,10 M15.5,10 A4.5,4.5 0 1 0 15.5,19 A4.5,4.5 0 1 0 15.5,10" /></symbol>
+      <symbol id="i-mask" viewBox="0 0 24 24"><path d="M3,12 A9,9 0 1 0 21,12 A9,9 0 1 0 3,12 Z M8.5,12 A3.5,3.5 0 1 0 15.5,12 A3.5,3.5 0 1 0 8.5,12 Z" /></symbol>
+      <symbol id="i-grain" viewBox="0 0 24 24"><path d="M3,12 H4.5 M7,8.5 V15.5 M10,5 V19 M13,9 V15 M16,6.5 V17.5 M19,10.5 V13.5 M21,12 H21.5" /></symbol>
+      <symbol id="i-crop" viewBox="0 0 24 24"><path d="M6,2.5 V18 H21.5 M2.5,6 H18 V21.5" /></symbol>
+      <symbol id="i-split" viewBox="0 0 24 24"><path d="M3,5 H21 V19 H3 Z M12,5 L12,19" /></symbol>
+      <symbol id="i-export" viewBox="0 0 24 24"><path d="M12,15 L12,3 M7,8 L12,3 L17,8 M4,15 L4,20 L20,20 L20,15" /></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4,4 H10 V10 H4 Z M14,4 H20 V10 H14 Z M4,14 H10 V20 H4 Z M14,14 H20 V20 H14 Z" /></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3,6 L9,6 L11,8 L21,8 L21,19 L3,19 Z" /></symbol>
+      <symbol id="i-wand" viewBox="0 0 24 24"><path d="M4,20 L14,10 M12.5,8.5 L15.5,11.5 M18,3 V7 M16,5 H20 M20.5,10 V12.5 M19.25,11.25 H21.75 M9,3.5 V6 M7.75,4.75 H10.25" /></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12,8 A4,4 0 1 0 12,16 A4,4 0 1 0 12,8 M12,2.5 V5 M12,19 V21.5 M2.5,12 H5 M19,12 H21.5 M5.3,5.3 L7.05,7.05 M16.95,16.95 L18.7,18.7 M5.3,18.7 L7.05,16.95 M16.95,7.05 L18.7,5.3" /></symbol>
+      <symbol id="i-detail" viewBox="0 0 24 24"><path d="M10.5,3.5 A7,7 0 1 0 10.5,17.5 A7,7 0 1 0 10.5,3.5 M15.5,15.5 L20.5,20.5" /></symbol>
+      <symbol id="i-geometry" viewBox="0 0 24 24"><path d="M7.5,5 H16.5 L21,19 H3 Z" /></symbol>
+      <symbol id="i-screen" viewBox="0 0 24 24"><path d="M3,6 H21 V18 H3 Z M6.5,10.5 V9 H8 M17.5,13.5 V15 H16" /></symbol>
+      <symbol id="i-later" viewBox="0 0 24 24"><path d="M21,12 l0,0.01 M19.8,16.5 l0,0.01 M16.5,19.8 l0,0.01 M12,21 l0,0.01 M7.5,19.8 l0,0.01 M4.2,16.5 l0,0.01 M3,12 l0,0.01 M4.2,7.5 l0,0.01 M7.5,4.2 l0,0.01 M12,3 l0,0.01 M16.5,4.2 l0,0.01 M19.8,7.5 l0,0.01" /></symbol>
+    </svg>
+    <header class="nav">
+      <div class="wrap nav__in">
+        <a class="nav__mark" href="#top" aria-label="Orion home"
+          ><img
+            src="img/orion-symbol.svg"
+            width="32"
+            height="32"
+            alt=""
+            aria-hidden="true"
+          />Orion</a
+        >
+        <nav aria-label="Sections">
+          <ul class="nav__links" id="nav-links">
+            <li><a href="#film">The film</a></li>
+            <li><a href="#develop">The editor</a></li>
+            <li><a href="#build">Features</a></li>
+            <li><a href="https://github.com/Nano-AI/Orion">Source</a></li>
+          </ul>
+        </nav>
+        <a class="btn nav__cta" href="download/"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12,3 V15 M7,10 L12,15 L17,10 M4,17 V20 H20 V17" /></svg><span class="for-mac">Download for Mac</span><span class="for-any">Download</span></a
+        ><button
+          class="nav__toggle"
+          type="button"
+          aria-label="Menu"
+          aria-expanded="false"
+          aria-controls="nav-links"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M3.5,12 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0 M10.5,12 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0 M17.5,12 a1.5,1.5 0 1 0 3,0 a1.5,1.5 0 1 0 -3,0"
+            />
+          </svg>
+        </button>
       </div>
-    </div>
-  </div>
+    </header>
+    <main id="main">
+      <section class="opening" id="top" aria-labelledby="hero-title">
+        <div class="opening__sticky">
+          <div class="opening__photo" aria-hidden="true">
+            <img
+              src="img/launch/original.webp"
+              alt=""
+              width="1962"
+              height="1248"
+            /><img
+              class="opening__developed"
+              src="img/launch/final.webp"
+              alt=""
+              width="1962"
+              height="1248"
+            />
+          </div>
+          <div class="opening__shade"></div>
+<div class="opening__copy wrap">
+            <h1 id="hero-title">Orion</h1>
+            <p class="hero-description">A free RAW photo editor.</p>
+            <div class="hero-cta">
+              <a class="btn btn--xl" href="download/"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12,3 V15 M7,10 L12,15 L17,10 M4,17 V20 H20 V17" /></svg><span class="for-mac">Download for Mac</span><span class="for-any">Download</span></a>
+              <a class="btn btn--xl btn--ghost" href="https://github.com/Nano-AI/Orion">Source code</a>
+            </div>
+            <p class="hero-detail">
+              Free, no account. Public alpha for macOS on Apple silicon;
+              Windows and Linux builds need testers.
+            </p>
+          </div>
 
-  <ul class="wrap facts" aria-label="Orion in numbers">
-    <li><b>&lt;20&nbsp;ms</b><span>live Exposure preview, 42&nbsp;MP raw, MacBook Air&nbsp;M4</span></li>
-    <li><b>1,558</b><span>lenses corrected</span></li>
-    <li><b>2&nbsp;KB</b><span>of edits per photo, beside the raw</span></li>
-  </ul>
-</section>
+          <div class="opening__bottom wrap">
+            <span>A seven-frame star stack, edited in Orion.</span
+            ><button id="hero-compare" type="button" aria-pressed="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M2,12 C5,6 19,6 22,12 C19,18 5,18 2,12 Z M9,12 A3,3 0 1 0 15,12 A3,3 0 1 0 9,12 Z"
+                /></svg
+              ><span>Hold to see original</span>
+            </button>
+          </div>
+        </div>
+      </section>
+      <noscript
+        ><figure class="wrap">
+          <img
+            src="img/launch/app-final.webp"
+            width="2000"
+            height="1250"
+            alt="Orion editing the Milky Way photograph"
+          /></figure
+      ></noscript>
+      <section class="looks" id="looks" aria-labelledby="looks-title">
+        <div class="looks-heading wrap">
+          <h2 id="looks-title">Start from a preset.</h2>
+          <p>
+            Apply one, then change any setting. Drag the line to see the RAW
+            underneath.
+          </p>
+        </div>
+        <figure class="look-composition photo-compare" data-compare data-auto>
+          <img
+            id="look-full-image"
+            src="img/launch/final.webp"
+            width="2000"
+            height="1272"
+            alt="The edited Milky Way photograph"
+            loading="lazy"
+          />
+          <img
+            class="photo-original"
+            src="img/launch/original.webp"
+            width="2000"
+            height="1272"
+            alt="The stacked photograph before editing"
+            loading="lazy"
+          />
+          <span class="look-tag look-tag--before" aria-hidden="true">Original</span>
+          <span class="look-tag look-tag--after" id="look-name" aria-hidden="true">Edited</span>
+          <div
+            class="photo-divider"
+            role="slider"
+            tabindex="0"
+            aria-label="Before and after"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="50"
+          >
+            <span aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3,12 L21,12 M7,8 L3,12 L7,16 M17,8 L21,12 L17,16" /></svg></span>
+          </div>
+          <div class="look-spread" role="group" aria-label="Presets">
+            <button class="look-choice" type="button" data-look="final" data-name="Edited" aria-pressed="true">
+              <img src="img/launch/thumb-final.webp" width="240" height="153" alt="" loading="lazy" />Edited
+            </button>
+            <button class="look-choice" type="button" data-look="preset-punch" data-name="Punch" aria-pressed="false">
+              <img src="img/launch/thumb-preset-punch.webp" width="240" height="153" alt="" loading="lazy" />Punch
+            </button>
+            <button class="look-choice" type="button" data-look="preset-soft" data-name="Soft" aria-pressed="false">
+              <img src="img/launch/thumb-preset-soft.webp" width="240" height="153" alt="" loading="lazy" />Soft
+            </button>
+          </div>
+        </figure>
+        <p class="look-status wrap" role="status" hidden></p>
+      </section>
+      <section class="tour" id="film" aria-labelledby="tour-title">
+        <div class="tour-heading wrap">
+          <h2 id="tour-title">One edit, start to finish.</h2>
+          <p>Recorded in Orion. Pick a step, or let it play.</p>
+        </div>
+        <div class="wrap">
+          <div class="tour-player" data-tour>
+            <figure class="tour-screen">
+              <video
+                data-src="media/film.mp4"
+                poster="img/launch/film.webp"
+                muted
+                playsinline
+                loop
+                preload="none"
+                aria-label="A 30 second recording of one photograph edited in Orion"
+              ></video>
+              <button class="tour-toggle" type="button" aria-label="Play">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path class="tour-toggle__play" d="M8,5 L19,12 L8,19 Z" />
+                  <path class="tour-toggle__pause" d="M7,5 L10,5 L10,19 L7,19 Z M14,5 L17,5 L17,19 L14,19 Z" />
+                </svg>
+              </button>
+            </figure>
+            <ol class="tour-chapters">
+              <li>
+                <button type="button" data-at="0">
+                  <span class="tour-name"><svg class="ico" aria-hidden="true"><use href="#i-stack" /></svg>Stack</span>
+                  <span class="tour-note">Seven frames, aligned on the stars and merged into one DNG.</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" data-at="5.55">
+                  <span class="tour-name"><svg class="ico" aria-hidden="true"><use href="#i-curve" /></svg>Tone curve</span>
+                  <span class="tour-note">Set the white point, then lift the midtones.</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" data-at="7.86">
+                  <span class="tour-name"><svg class="ico" aria-hidden="true"><use href="#i-grade" /></svg>Colour grading</span>
+                  <span class="tour-note">Separate wheels for shadows, midtones and highlights.</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" data-at="10.15">
+                  <span class="tour-name"><svg class="ico" aria-hidden="true"><use href="#i-mask" /></svg>Masks</span>
+                  <span class="tour-note">A linear mask on the treeline. A radial and a brush on the galactic core.</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" data-at="12.46">
+                  <span class="tour-name"><svg class="ico" aria-hidden="true"><use href="#i-grain" /></svg>Noise reduction</span>
+                  <span class="tour-note">Luminance and colour noise, each on its own slider.</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" data-at="14.76">
+                  <span class="tour-name"><svg class="ico" aria-hidden="true"><use href="#i-crop" /></svg>Crop</span>
+                  <span class="tour-note">Drag a corner. Straighten and perspective are in the same tab.</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" data-at="17.05">
+                  <span class="tour-name"><svg class="ico" aria-hidden="true"><use href="#i-split" /></svg>Before and after</span>
+                  <span class="tour-note">Drag the divider across the photograph.</span>
+                </button>
+              </li>
+              <li>
+                <button type="button" data-at="22.93">
+                  <span class="tour-name"><svg class="ico" aria-hidden="true"><use href="#i-export" /></svg>Export</span>
+                  <span class="tour-note">JPEG, PNG, TIFF or JPEG XL. Location is stripped by default.</span>
+                </button>
+              </li>
+            </ol>
+          </div>
+        </div>
+      </section>
+      <section class="develop" id="develop" aria-labelledby="develop-title">
+        <div class="develop-intro wrap">
+          <div>
+            <h2 id="develop-title">Under 20 ms</h2>
+            <p>
+              Live Exposure preview on a 42 MP RAW.<br />Measured on a MacBook
+              Air M4.
+            </p>
+          </div>
+        </div>
+        <div class="editor wrap">
+          <figure class="exposure-workspace">
+            <img
+              class="workspace-base"
+              src="img/launch/app-final.webp"
+              width="2000"
+              height="1250"
+              alt="Orion editing a stacked Milky Way photograph, with the Light controls and filmstrip"
+              loading="lazy"
+            />
+            <div class="workspace-photo">
+              <div class="exposure-frames" aria-hidden="true">
+                <img
+                  src="img/launch/ev0.webp"
+                  width="2000"
+                  height="1272"
+                  alt=""
+                  loading="lazy"
+                  style="opacity: 1"
+                /><img
+                  src="img/launch/ev1.webp"
+                  width="2000"
+                  height="1272"
+                  alt=""
+                  loading="lazy"
+                  style="opacity: 1"
+                /><img
+                  src="img/launch/ev2.webp"
+                  width="2000"
+                  height="1272"
+                  alt=""
+                  loading="lazy"
+                  style="opacity: 1"
+                /><img
+                  src="img/launch/ev3.webp"
+                  width="2000"
+                  height="1272"
+                  alt=""
+                  loading="lazy"
+                  style="opacity: 1"
+                /><img
+                  src="img/launch/ev4.webp"
+                  width="2000"
+                  height="1272"
+                  alt=""
+                  loading="lazy"
+                  style="opacity: 0"
+                /><img
+                  src="img/launch/ev5.webp"
+                  width="2000"
+                  height="1272"
+                  alt=""
+                  loading="lazy"
+                  style="opacity: 0"
+                /><img
+                  src="img/launch/ev6.webp"
+                  width="2000"
+                  height="1272"
+                  alt=""
+                  loading="lazy"
+                  style="opacity: 0"
+                />
+              </div>
+            </div>
+          </figure>
+          <div class="control-tray" aria-busy="true">
+            <p id="capture-status" role="status">Loading preview…</p>
+            <div class="adjustment">
+              <label for="exposure">Exposure</label>
+              <div class="track">
+                <input
+                  id="exposure"
+                  type="range"
+                  min="0"
+                  max="6"
+                  step="0.01"
+                  value="3"
+                />
+                <div class="ticks" aria-hidden="true">
+                  <span>−1.5</span><span>−1</span><span>−0.5</span><span>0</span
+                  ><span>0.5</span><span>1</span><span>1.5</span>
+                </div>
+              </div>
+              <input
+                id="ev"
+                type="number"
+                min="-1.5"
+                max="1.5"
+                step="0.005"
+                value="0.00"
+                aria-label="Exposure in EV"
+                aria-describedby="ev-error"
+              /><span id="ev-error" role="status" hidden
+                >Enter an exposure between −1.5 and 1.5 EV.</span
+              ><button
+                id="exposure-reset"
+                type="button"
+                aria-label="Reset exposure"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4,12 A8,8 0 1 0 6.3,6.3 M6,2 L6,7 L11,7" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="also wrap" aria-label="Library, files and Claude">
+        <figure class="filmstrip-detail">
+          <img
+            src="img/night/filmstrip.webp"
+            width="2000"
+            height="170"
+            alt="Six night-sky photographs in Orion's filmstrip, drawn as 135 film with sprocket holes"
+            loading="lazy"
+          />
+        </figure>
+        <div class="also-grid">
+          <div>
+            <h3><svg class="ico" aria-hidden="true"><use href="#i-grid" /></svg>Library and filmstrip</h3>
+            <p>
+              Browse a folder, rate frames and carry settings across a
+              selection.
+            </p>
+          </div>
+          <div id="files">
+            <h3><svg class="ico" aria-hidden="true"><use href="#i-folder" /></svg>Your RAWs stay untouched</h3>
+            <p>
+              Adjustments live in XMP sidecars beside the originals. Move both
+              files to keep the edit.
+            </p>
+          </div>
+          <div>
+            <h3><svg class="ico" aria-hidden="true"><use href="#i-wand" /></svg>Claude, through MCP</h3>
+            <p>
+              The built-in server lets an assistant propose an edit. You see
+              the render before you approve it.
+              <a href="https://github.com/Nano-AI/Orion/tree/main/mcp">Set up the MCP server</a>
+            </p>
+          </div>
+        </div>
+      </section>
+      <section class="section" id="build" aria-labelledby="build-title">
+        <div class="wrap">
+          <div class="section__head">
+            <h2 class="h2" id="build-title">Features</h2>
+            <p class="small">Available in the public alpha.</p>
+          </div>
+          <div class="build">
+            <div class="build__group">
+              <h3 class="h3"><svg class="ico" aria-hidden="true"><use href="#i-sun" /></svg>Tone and color</h3>
+              <ul>
+                <li>Exposure, contrast, highlights, shadows, whites, blacks</li>
+                <li>White balance, color grading, tone curves</li>
+                <li>Film looks from any <code>.cube</code> file</li>
+                <li>One-click auto-enhance</li>
+              </ul>
+            </div>
+            <div class="build__group">
+              <h3 class="h3"><svg class="ico" aria-hidden="true"><use href="#i-detail" /></svg>Detail and repair</h3>
+              <ul>
+                <li>Haze removal, clarity, shadow recovery</li>
+                <li>Noise reduction, sharpening, color mixer</li>
+                <li>Spot and blemish removal</li>
+                <li>Film grain, and a vignette you can dial in</li>
+              </ul>
+            </div>
+            <div class="build__group">
+              <h3 class="h3"><svg class="ico" aria-hidden="true"><use href="#i-geometry" /></svg>Geometry</h3>
+              <ul>
+                <li>Crop, straighten, rotate</li>
+                <li>Distortion and vignetting for 1,558 lenses</li>
+                <li>Perspective and keystone correction</li>
+              </ul>
+            </div>
+            <div class="build__group">
+              <h3 class="h3"><svg class="ico" aria-hidden="true"><use href="#i-mask" /></svg>Masking</h3>
+              <ul>
+                <li>Gradient, radial, brush, brightness and color masks</li>
+                <li>Selecting a subject, a person or a sky</li>
+                <li>Masks combined (add, subtract, intersect) and feathered to real edges</li>
+              </ul>
+            </div>
+            <div class="build__group">
+              <h3 class="h3"><svg class="ico" aria-hidden="true"><use href="#i-grid" /></svg>Library</h3>
+              <ul>
+                <li>Browsing a folder of 300 frames without waiting on it</li>
+                <li>Saved versions of a photograph, to come back to later</li>
+                <li>Presets, and copying settings between photos</li>
+              </ul>
+            </div>
+            <div class="build__group">
+              <h3 class="h3"><svg class="ico" aria-hidden="true"><use href="#i-screen" /></svg>Platforms</h3>
+              <ul>
+                <li>macOS on Apple silicon</li>
+                <li>Windows and Linux: alpha builds from the same code, looking for testers with real GPUs</li>
+              </ul>
+            </div>
+            <div class="build__group">
+              <h3 class="h3"><svg class="ico" aria-hidden="true"><use href="#i-wand" /></svg>Claude</h3>
+              <ul>
+                <li>An MCP server inside the app: Claude proposes, Orion renders, you approve</li>
+                <li>Subject, person and sky mattes, stats and capture data exposed as tools</li>
+              </ul>
+            </div>
+            <div class="build__group">
+              <h3 class="h3"><svg class="ico" aria-hidden="true"><use href="#i-export" /></svg>Export</h3>
+              <ul>
+                <li>Export at 8 or 16 bits, resized, sharpened for screen or print</li>
+                <li>Export with your location stripped by default</li>
+              </ul>
+            </div>
+            <div class="build__group build__later">
+              <h3 class="h3"><svg class="ico" aria-hidden="true"><use href="#i-later" /></svg>Not yet</h3>
+              <ul>
+                <li>Highlight reconstruction: the region fill runs and has a slider, but the detail transfer and the edge falloff are not built</li>
+                <li>Fujifilm X-Trans sensors</li>
+                <li>Intel Macs</li>
+                <li>Signed installers</li>
+              </ul>
+            </div>
+          </div>
+          <p class="small build__cite">
+            Filter implementations and their references.
+            <a
+              class="link"
+              href="https://github.com/Nano-AI/Orion/tree/main/research"
+              >Read the research</a
+            >.
+          </p>
+        </div>
+      </section>
 
-<section class="section" id="raw" aria-labelledby="raw-title">
-  <div class="wrap">
-    <div class="section__head">
-      <h2 class="h2" id="raw-title">Everything your camera caught.</h2>
-      <p class="small">Raw files from most cameras. Drag to compare.</p>
-    </div>
-    <figure class="cmp" data-compare style="--pos: 50%">
-      <picture>
-        <source type="image/avif" srcset="img/hero-asshot-1200.avif 1200w, img/hero-asshot-1600.avif 1600w, img/hero-asshot-2400.avif 2400w" sizes="(max-width: 1360px) 94vw, 1280px">
-        <img class="cmp__before" src="img/hero-asshot-2400.jpg" srcset="img/hero-asshot-1200.jpg 1200w, img/hero-asshot-1600.jpg 1600w, img/hero-asshot-2400.jpg 2400w" sizes="(max-width: 1360px) 94vw, 1280px"
-             width="2400" height="1987" fetchpriority="low" loading="lazy" decoding="async" alt="Fir trees and a cliff face disappearing into fog, as shot.">
-      </picture>
-      <picture>
-        <source type="image/avif" srcset="img/hero-edit-1200.avif 1200w, img/hero-edit-1600.avif 1600w, img/hero-edit-2400.avif 2400w" sizes="(max-width: 1360px) 94vw, 1280px">
-        <img class="cmp__after" src="img/hero-edit-2400.jpg" srcset="img/hero-edit-1200.jpg 1200w, img/hero-edit-1600.jpg 1600w, img/hero-edit-2400.jpg 2400w" sizes="(max-width: 1360px) 94vw, 1280px"
-             width="2400" height="1987" fetchpriority="low" loading="lazy" decoding="async" alt="The same frame developed in Orion, with the firs and the rock face lifted out of the shadow under the fog.">
-      </picture>
-      <span class="cmp__line" aria-hidden="true"></span>
-      <span class="cmp__grip" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/></svg></span>
-      <span class="cmp__label cmp__label--before" aria-hidden="true">As shot</span>
-      <span class="cmp__label cmp__label--after" aria-hidden="true">Developed</span>
-      <input class="cmp__range" type="range" min="0" max="100" step="0.1" value="50" aria-label="Compare the frame as shot with the frame developed in Orion" data-unit="as shot">
-    </figure>
-  </div>
-</section>
+      <section class="alpha" id="alpha" aria-labelledby="alpha-title">
+        <div class="wrap alpha__in">
+          <h2 id="alpha-title">Try it on your RAWs.</h2>
+          <a class="btn btn--xl" href="download/"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12,3 V15 M7,10 L12,15 L17,10 M4,17 V20 H20 V17" /></svg><span class="for-mac">Download for Mac</span><span class="for-any">Download</span></a>
+          <p>
+            Free, no account. v0.6.0-alpha.3 is a public alpha, built by one
+            developer: macOS on Apple silicon is the supported release, and
+            Windows and Linux builds need testers with real GPUs.
+          </p>
+          <a class="alpha__issue" href="https://github.com/Nano-AI/Orion/issues">Report an issue</a>
+        </div>
+      </section>
+    </main>
+    <footer class="footer">
+      <div class="wrap footer__in">
+        <span class="footer__mark"
+          ><img
+            src="img/orion-symbol.svg"
+            width="26"
+            height="26"
+            alt=""
+            aria-hidden="true"
+          />Orion</span
+        >
+        <ul class="footer__links">
+          <li><a href="https://github.com/Nano-AI/Orion">Source</a></li>
+          <li><a href="https://github.com/Nano-AI/Orion/releases">Releases</a></li>
+          <li><a href="https://github.com/Nano-AI/Orion/tree/main/research" >Research</a ></li>
+          <li><a href="privacy/">Privacy</a></li>
+          <li><a href="mailto:alpha@bankoti.dev?subject=Orion">Contact</a></li>
+        </ul>
+      </div>
+    </footer>
 
-<section class="section" id="files" aria-labelledby="files-title">
-  <div class="wrap">
-    <div class="section__head">
-      <h2 class="h2" id="files-title">Your originals stay untouched.</h2>
-      <p class="small">Edits live in a small sidecar beside the photo. Nothing is uploaded.</p>
-    </div>
-    <div class="files">
-      <div><b>DSC09787.ARW</b><span>85.5 MB, never changed</span></div>
-      <div><b>DSC09787.xmp</b><span>2 KB, your edits</span></div>
-    </div>
-  </div>
-</section>
-
-<section class="section" id="claude" aria-labelledby="claude-title">
-  <div class="wrap">
-    <div class="section__head">
-      <h2 class="h2" id="claude-title">Claude can edit with you.</h2>
-      <p class="small">An MCP server ships inside the app. Claude proposes an edit, Orion renders it, you approve it or you don't. Nothing is saved until you say so.</p>
-    </div>
-    <div class="mcp">
-      <ol class="mcp__steps">
-        <li><span class="mono">01</span><b>Claude proposes</b><span>"Lift the shadows on the subject, keep the sky."</span></li>
-        <li><span class="mono">02</span><b>Orion renders it</b><span>The real engine, on your photo.</span></li>
-        <li><span class="mono">03</span><b>You approve</b><span>Or you don't. Nothing touches the sidecar until you do.</span></li>
-      </ol>
-      <figure class="term">
-        <div class="term__bar" aria-hidden="true"><i></i><i></i><i></i><span>Terminal</span></div>
-        <pre class="term__body"><code><span class="term__p">$</span> claude mcp add orion -- \
-    /Applications/Orion.app/Contents/MacOS/orion-mcp</code></pre>
-        <button class="term__copy" type="button" data-copy="claude mcp add orion -- /Applications/Orion.app/Contents/MacOS/orion-mcp" aria-label="Copy the command">Copy</button>
-        <figcaption class="term__tools"><code>detect_subject</code><code>sync_edits</code><code>get_stats</code><code>current_photo</code><a class="link" href="https://github.com/Nano-AI/Orion/tree/main/mcp">All tools</a></figcaption>
-      </figure>
-    </div>
-  </div>
-</section>
-
-<section class="section" id="build" aria-labelledby="build-title">
-  <div class="wrap">
-    <div class="section__head"><h2 class="h2" id="build-title">Features</h2><p class="small">Everything in the current build.</p></div>
-    <div class="build">
-      <div class="build__group"><h3 class="h3">Tone and color</h3><ul>
-        <li>Exposure, contrast, highlights, shadows, whites, blacks</li>
-        <li>White balance, color grading, tone curves</li>
-        <li>Film looks from any <code>.cube</code> file</li>
-        <li>One-click auto-enhance</li>
-      </ul></div>
-      <div class="build__group"><h3 class="h3">Detail and repair</h3><ul>
-        <li>Haze removal, clarity, shadow recovery</li>
-        <li>Noise reduction, sharpening, color mixer</li>
-        <li>Spot and blemish removal</li>
-        <li>Film grain, and a vignette you can dial in</li>
-      </ul></div>
-      <div class="build__group"><h3 class="h3">Geometry</h3><ul>
-        <li>Crop, straighten, rotate</li>
-        <li>Distortion and vignetting for 1,558 lenses</li>
-        <li>Perspective and keystone correction</li>
-      </ul></div>
-      <div class="build__group"><h3 class="h3">Masking</h3><ul>
-        <li>Gradient, radial, brush, brightness and color masks</li>
-        <li>Selecting a subject, a person or a sky</li>
-        <li>Masks combined (add, subtract, intersect) and feathered to real edges</li>
-      </ul></div>
-      <div class="build__group"><h3 class="h3">Library</h3><ul>
-        <li>Browsing a folder of 300 frames without waiting on it</li>
-        <li>Saved versions of a photograph, to come back to later</li>
-        <li>Presets, and copying settings between photos</li>
-      </ul></div>
-      <div class="build__group"><h3 class="h3">Platforms</h3><ul>
-        <li>macOS on Apple silicon</li>
-        <li>Windows and Linux: alpha builds from the same code, looking for testers with real GPUs</li>
-      </ul></div>
-      <div class="build__group"><h3 class="h3">Claude</h3><ul>
-        <li>An MCP server inside the app: Claude proposes, Orion renders, you approve</li>
-        <li>Subject, person and sky mattes, stats and capture data exposed as tools</li>
-      </ul></div>
-      <div class="build__group"><h3 class="h3">Export</h3><ul>
-        <li>Export at 8 or 16 bits, resized, sharpened for screen or print</li>
-        <li>Export with your location stripped by default</li>
-      </ul></div>
-      <div class="build__group build__later"><h3 class="h3">Not yet</h3><ul>
-        <li>Highlight reconstruction: the region fill runs and has a slider, but the detail transfer and the edge falloff are not built</li>
-        <li>Fujifilm X-Trans sensors</li>
-        <li>Intel Macs</li>
-        <li>Signed installers</li>
-              </ul></div>
-    </div>
-    <p class="small build__cite">Every filter is built from a published paper. <a class="link" href="https://github.com/Nano-AI/Orion/tree/main/research">Read the sources</a>.</p>
-  </div>
-</section>
-
-<section class="close" id="alpha" aria-labelledby="alpha-title">
-  <picture>
-    <source type="image/avif" srcset="img/pier-1200.avif 1200w, img/pier-2400.avif 2400w" sizes="100vw">
-    <img class="close__photo" src="img/pier-2400.jpg" srcset="img/pier-1200.jpg 1200w, img/pier-2400.jpg 2400w" sizes="100vw" width="2400" height="1602" loading="lazy" decoding="async"
-         alt="Wooden pilings of an old pier in calm water, developed in Orion in a cool, deep blue.">
-  </picture>
-  <div class="wrap close__copy">
-    <h2 class="h1" id="alpha-title">Try the alpha</h2>
-    <a class="btn btn--lg" href="download/"><span class="for-mac">Download for Mac</span><span class="for-any">Download</span></a>
-    <p class="mono">Free. No account. <a class="link" href="https://github.com/Nano-AI/Orion">Source on GitHub</a>.</p>
-  </div>
-</section>
-
-</main>
-
-<footer class="footer">
-  <div class="wrap footer__in">
-    <span class="footer__mark"><img src="img/orion-symbol.svg" width="26" height="26" alt="" aria-hidden="true">Orion</span>
-    <ul class="footer__links">
-      <li><a href="https://github.com/Nano-AI/Orion">Source</a></li>
-      <li><a href="https://github.com/Nano-AI/Orion/releases">Releases</a></li>
-      <li><a href="https://github.com/Nano-AI/Orion/tree/main/research">Research</a></li>
-      <li><a href="privacy/">Privacy</a></li>
-      <li><a href="mailto:alpha@bankoti.dev?subject=Orion">Contact</a></li>
-    </ul>
-  </div>
-</footer>
-
-<script src="js/site.js" defer></script>
-</body>
+    <script src="js/orion.js" defer></script>
+    <script src="js/depth.js" defer></script>
+    <script src="js/compare.js" defer></script>
+    <script src="js/tour.js" defer></script>
+  </body>
 </html>
