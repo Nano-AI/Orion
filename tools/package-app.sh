@@ -483,7 +483,13 @@ find_machos() {
     done < <(find "$MACOS" "$FW" -type f)
 }
 find_machos
+# ⚠ **Strip a vendor's signature first.** Microsoft ships libclrgc.dylib signed
+# with a secure timestamp, and `--force` replacing that signature failed most CI
+# runs on 2026-12-18 with "timestamps differ by 182 seconds - check your system
+# clock", the same 182 s every time. The MCP binary above is stripped the same
+# way; a file with no signature makes --remove-signature fail, which is fine.
 while IFS= read -r f; do
+    codesign --remove-signature "$f" 2>/dev/null || true
     err="$(codesign --force --sign - "$f" 2>&1)" || { echo "error: $err" >&2; exit 1; }
 done < <(find "$MACOS" "$FW" -type f ! -path "$MACOS/Orion")
 codesign --force --sign - "$APP"
