@@ -11,6 +11,7 @@
 #include "orion/orion.h"
 
 #include "pipe/CubeLut.h"
+#include "pipe/FilmStocks.h"
 #include "util/Memory.h"
 #include "util/Utf8Path.h"
 
@@ -263,6 +264,9 @@ orion::pipe::Adjustments toAdjustments(OrionEngine* engine, const OrionAdjustmen
     a.lutStrength     = adj->lut_strength;
     a.grainAmount     = adj->grain_amount;
     a.grainSize       = adj->grain_size;
+    a.filmStock       = std::clamp(adj->film_stock, 0, orion::pipe::film::kStockCount);
+    a.filmAmount      = std::clamp(adj->film_amount, 0.0f, 1.0f);
+    a.filmHalation    = std::clamp(adj->film_halation, 0.0f, 3.0f);
     a.clarity         = adj->clarity;
     a.sharpenAmount   = adj->sharpen_amount;
     a.sharpenRadius   = adj->sharpen_radius;

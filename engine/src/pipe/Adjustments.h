@@ -295,6 +295,16 @@ struct Adjustments {
     float grainAmount = 0.0f;   // 0..~0.06
     float grainSize   = 1.5f;   // frame pixels
 
+    /// Film emulation. research/film-emulation.md. `filmStock` indexes
+    /// `film::kStocks` from 1; 0 is no film, and the node is off. Applied in
+    /// scene-linear light after the tone controls, before grading, so the
+    /// stock sees the exposure the photographer set and the grade sees the
+    /// film. `filmAmount` mixes it with the unfilmed image, 0..1;
+    /// `filmHalation` multiplies the stock's own halation, 0..3.
+    int   filmStock    = 0;
+    float filmAmount   = 1.0f;
+    float filmHalation = 1.0f;
+
     // ── Local adjustments (M4) ────────────────────────────────────────────
     //
     // A mask is its parameters, not an image: normalized coordinates in, alpha

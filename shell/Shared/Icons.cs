@@ -59,6 +59,8 @@ public static class Icons {
         ["exclamationmark.triangle"] = "M10.3,4.9 Q12,2 13.7,4.9 L20.6,17 Q22.3,20 18.9,20 H5.1 Q1.7,20 3.4,17 Z M12,9 V13.5 M12,16.6 V16.7",
         ["waveform"] = "M3,12 H4.5 M7,8.5 V15.5 M10,5 V19 M13,9 V15 M16,6.5 V17.5 M19,10.5 V13.5 M21,12 H21.5",
         ["grain"] = "M6,6 h0.01 M12,5 h0.01 M18,7 h0.01 M5,12 h0.01 M10,11 h0.01 M16,13 h0.01 M19,12 h0.01 M7,18 h0.01 M13,17 h0.01 M18,19 h0.01",
+        // A strip of film standing up, its sprocket holes down both edges: the Film tab.
+        ["film"] = "M5,3 H19 V21 H5 Z M8.5,3 V21 M15.5,3 V21 M5,7 H8.5 M5,12 H8.5 M5,17 H8.5 M15.5,7 H19 M15.5,12 H19 M15.5,17 H19",
         ["vignette"] = "M3,5 H21 V19 H3 Z M12,8.5 A3.5,3.5 0 1 0 12,15.5 A3.5,3.5 0 1 0 12,8.5",
         ["curve"] = "M3,3 V21 H21 M5,19 C11,19 9,5 20,5",
         ["drop"] = "M12,3 C12,3 5.5,10.5 5.5,14.5 A6.5,6.5 0 0 0 18.5,14.5 C18.5,10.5 12,3 12,3 Z",

@@ -20,6 +20,17 @@ static partial class DevelopFacade {
     [LibraryImport(Lib)]
     public static partial nint orion_lens_name_at(int index);
 
+    /// The Film tab's stocks: film_stock takes 1..count, 0 is none.
+    [LibraryImport(Lib)]
+    public static partial int orion_film_stock_count();
+
+    [LibraryImport(Lib)]
+    public static partial nint orion_film_stock_name(int stock);
+
+    /// The grain_amount and grain_size the Film tab sets with a stock. 0 is ORION_OK.
+    [LibraryImport(Lib)]
+    public static partial int orion_film_stock_grain(int stock, out float amount, out float size);
+
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     public static partial int orion_engine_set_lens_choice(nint engine, string name);
 

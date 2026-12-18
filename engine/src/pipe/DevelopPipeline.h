@@ -471,6 +471,9 @@ private:
     /// group it reads and before the dehaze chain that reads it.
     void buildLocalDenoiseNodes();
     void buildOutputNodes();
+    /// The film node and its halation chain (DevelopFilm.cpp), between
+    /// develop:linear and the grade. Called by buildOutputNodes.
+    void buildFilmNodes();
 
     /// Which component ends each layer, and how many layers there are. ⚠ The
     /// one derivation: develop:linear and denoise:field both bind the eight
@@ -512,6 +515,7 @@ private:
     void applySpots(const Adjustments&, const ApplyContext&);
     void applyMaskRefine(const Adjustments&, const ApplyContext&);
     void applyTone(const Adjustments&, const ApplyContext&);
+    void applyFilm(const Adjustments&, const ApplyContext&);
     void applySharpen(const Adjustments&, const ApplyContext&);
     void applyOutput(const Adjustments&, const ApplyContext&);
     void applyGeometry(const Adjustments&, const ApplyContext&);
@@ -567,6 +571,12 @@ private:
 
     int nLens_ = -1;
     int nGrade_ = -1;
+    /// Film emulation (DevelopFilm.cpp): the film node, its developed-density
+    /// table, and the halation chain's subsample and four box passes, on a
+    /// grid `filmScale_` times smaller.
+    int nFilm_ = -1, auxFilmLut_ = -1, nHaloDown_ = -1;
+    int nHaloBlur_[4] = {-1, -1, -1, -1};
+    std::uint32_t haloW_ = 0, haloH_ = 0, filmScale_ = 1;
     int nHueSat_ = -1, auxHueSat_ = -1;
     float whiteLevel_ = 0.0f;
     float blackLevel_[3]{};

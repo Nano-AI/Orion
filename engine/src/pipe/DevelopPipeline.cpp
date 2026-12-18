@@ -543,6 +543,7 @@ void DevelopPipeline::apply(const Adjustments& adj) {
     applySpots(adj, ctx);
     applyMaskRefine(adj, ctx);
     applyTone(adj, ctx);
+    applyFilm(adj, ctx);
     applySharpen(adj, ctx);
     applyOutput(adj, ctx);
     applyGeometry(adj, ctx);

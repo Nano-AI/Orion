@@ -1561,3 +1561,19 @@ The luminance baseline is sourced (BT.2020, Grundland and Dodgson 2007); the ban
 - **Chosen:** gray = Y · 2^(kBwStops · chroma · Σ w_b(h) s_b), chroma = (max − min) / max, kBwStops = 2. Two stops at full travel is a guess at Lightroom's range, not a measurement of it.
 - **Invariant tested** (`testBlackWhiteMixGpu`): every slider at 0 is exactly Rec.2020 Y; +1 on a pure band colour whose neighbours carry no weight (green) scales its gray by exactly 2^kBwStops = 4; every slider at −1 is 2^−kBwStops on any fully saturated colour.
 - **What would settle it:** Lightroom's B&W mix measured on a rendered colour chart, slider by slider, or a published per-hue filter factor table to map the travel onto.
+
+## §35 - Film emulation's chosen constants - added 2026-12-18
+
+[film-emulation.md](film-emulation.md), `engine/src/pipe/FilmStocks.h`, `FilmModel.cpp`, `film.slang`.
+The curves, the spectral sensitivities, the ISO speed point, the spectral basis and the interpolation are sourced; these are not.
+
+- **Interimage strength** k per stock (0.06 Portra, 0.15 Ektar, 0.08 Vision3, 0.12 the slides, 0 Tri-X): set by eye so each stock's saturation reads as its reputation. The datasheets show the effect (the curves part with exposure) but give no number for it.
+- **Halation:** strength 0.02–0.05 for backed stocks, 0.35 for Cine 800T Glow and 0.25 for Tungsten Slide; radius 0.15 mm (0.25 mm unbacked); the green layer's share 0.3–0.35 of red's. No datasheet publishes these. What would settle it: a point light photographed on each stock, scanned, and the halo's profile fitted.
+- **Slide projection contrast** 1.3 times the film's own, and clear film at +4 stops over mid-grey (a scanner's white): the direction is Hunt's; the numbers are mine.
+- **The curve past the printed data:** a negative's soft shoulder, D_last + slope · (1 − e^(−Δ)), and a slide held clear above its last point. Only a frame more than three stops over the datasheet's range reaches either.
+- **A mid-grey constant of 1.26** in log10(0.8/S) + 1.26: fitted to Kodak's marked normal exposures, within 0.02.
+- **Tungsten Slide** as a whole: no such stock existed; its curve is Velvia's, its spectral response Vision3's.
+- **Grain per stock** (0.010–0.035, 1.5–2.5 px): set by eye against each stock's published RMS granularity ranking, not mapped from it.
+- **Softness** assumes a 36 mm frame and treats the MTF as a Gaussian on top of the camera's own blur, so it over-softens a frame that is already soft.
+- **Known artefact:** interimage can make a grey ramp's deep toe move by up to 2e-5 the wrong way, where the three curves' toes cross; the ramp test allows it. Invisible at any display depth.
+

@@ -132,6 +132,7 @@ static partial class SelfTest {
         WhiteBalanceChecks();   // before LibraryChecks, which leaves the photo list on a deleted folder
         ToolsChecks();
         ColorChecks();
+        FilmChecks();
         MaskUxChecks();
         MotionChecks();
         SidecarChecks();

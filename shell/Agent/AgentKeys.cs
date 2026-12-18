@@ -52,6 +52,13 @@ static class AgentKeys {
             + "which is an unsharp mask on edges"),
         ["lutStrength"] = new("unitless", 0, 1), ["fusion"] = new("unitless", 0, 1),
         ["grainAmount"] = new("unitless", 0, 0.06), ["grainSize"] = new("pixels", 1.2, 8),
+        ["filmStock"] = new("index", 0, 7,
+            "the Film tab's stock: 0 none, 1 Portrait 400, 2 Vivid 100, 3 Cine 500T, 4 Cine 800T Glow (red halation round lights), "
+            + "5 Slide 50, 6 Tungsten Slide, 7 Mono 400 (black and white). It replaces the tone and color rendering between white "
+            + "balance and the color grade, so grade on top of it. The tab also sets grainAmount and grainSize with it; send those "
+            + "too if you want the stock's grain"),
+        ["filmAmount"] = new("unitless", 0, 1, "how much of filmStock's rendering: 0 is none, 1 the whole stock"),
+        ["filmHalation"] = new("unitless", 0, 3, "the glow round highlights, as a multiple of the stock's own: 0 none, 1 the stock as made"),
         ["vignetteAmount"] = new("EV", -3, 3,
             "the exposure change at the corners of the COMPOSITION, not the sensor frame: the circle is the crop's (decision #103), so it "
             + "follows a crop or a straighten and its centre is the displayed picture's centre. Negative darkens the corners, positive "

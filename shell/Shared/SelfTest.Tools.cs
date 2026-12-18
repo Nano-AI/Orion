@@ -240,6 +240,15 @@ static partial class SelfTest {
             field.Text = "Bright";
             Click(window, ((Panel)field.Parent!).Children.OfType<StateButton>().First());   // its own Save, not the versions'
             bool written = File.Exists(Sheets.PresetStore.File) && File.ReadAllText(Sheets.PresetStore.File).Contains("Bright");
+            // The same file as a build before film wrote it: the preset still loads, film at its defaults.
+            var rows = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Sheets.PresetStore.File))!.AsArray();
+            foreach (var r in rows) foreach (var f in new[] { "film_stock", "film_amount", "film_halation" }) r!["State"]!.AsObject().Remove(f);
+            string older = Path.Combine(Path.GetDirectoryName(Sheets.PresetStore.File)!, "before-film.json");
+            File.WriteAllText(older, rows.ToJsonString());
+            var loaded = Sheets.PresetStore.Load(older).FirstOrDefault(p => p.Name == "Bright");
+            Check(loaded != null && loaded.State["film_stock"][0] == 0 && loaded.State["film_amount"][0] == 1
+                  && loaded.State["film_halation"][0] == 1 && loaded.State["exposure_ev"][0] > 0.5f,
+                  "a preset saved before film existed still loads, with no film and Strength and Halation at 1");
             Commands.Run("reset-adjustments");
             Click(window, Row("Bright"));
             bool applied = Row("Bright").On;
