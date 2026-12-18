@@ -212,4 +212,46 @@ struct FuseApply {
 };
 static_assert(sizeof(FuseApply) == 32);
 
+/// Film emulation (research/film-emulation.md). Mirrors FilmParams in
+/// film.slang; FilmModel.h says what `scan` holds per kind.
+struct alignas(16) Film {
+    float         m0[4];          // exposure rows, w unused
+    float         m1[4];
+    float         m2[4];
+    float         halo[4];        // per layer, w unused
+    float         scan[4];        // per layer, w unused
+    std::uint32_t size[2];
+    std::uint32_t haloSize[2];    // 0 when halation is off
+    float         midLogH;
+    float         lutLo;
+    float         lutSpan;
+    float         amount;
+    float         interimage;
+    float         blurSigma;
+    std::uint32_t kind;
+    float         reversalContrast;
+};
+static_assert(sizeof(Film) == 128);
+
+/// The halation chain's box downsample. Mirrors FilmHaloDownParams in
+/// film_halo_down.slang; the layout of GuideDown, four channels wide.
+struct FilmHaloDown {
+    std::uint32_t outSize[2];
+    std::uint32_t inSize[2];
+    std::int32_t  scale;
+    std::int32_t  _pad[3];
+};
+static_assert(sizeof(FilmHaloDown) == 32);
+
+/// Film's Glow and Fog. Mirrors FilmGlowFogParams in film_glow_fog.slang.
+struct FilmGlowFog {
+    std::uint32_t size[2];
+    std::uint32_t grid[2];
+    float         glow;
+    float         fog;
+    float         wide;
+    float         _pad;
+};
+static_assert(sizeof(FilmGlowFog) == 32);
+
 }  // namespace orion::pipe::params

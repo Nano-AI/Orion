@@ -15,6 +15,7 @@
  */
 #include "bench.h"
 
+#include "pipe/FilmStocks.h"
 #include "util/ImageWriter.h"
 
 #include <algorithm>
@@ -25,6 +26,7 @@
 #include <map>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -334,6 +336,63 @@ bool stages(const std::string& path, const std::string& outDir, bool demo) {
     js += "  },\n};\n";
     std::ofstream(outDir + "/manifest.js") << js;
     std::printf("  wrote %s/manifest.js\n", outDir.c_str());
+    return true;
+}
+
+/// orion-bench --film: one RAW through every film stock, as the Film tab sets
+/// it (the stock and its grain, on the app's default look). Writes a preview
+/// and a 1:1 crop of the brightest region (where halation shows) per stock,
+/// plus film.js for docs/film-demo.
+bool filmDemo(const std::string& path, const std::string& outDir) {
+    namespace fs = std::filesystem;
+    namespace film = orion::pipe::film;
+    fs::create_directories(outDir);
+    const auto img = orion::raw::decodeBayer(path);
+    auto device = orion::gpu::Device::create();
+    orion::pipe::DevelopPipeline d(*device, ORION_SHADER_DIR, img);
+    const std::string stem = fs::path(path).stem().string();
+    std::string js = "(window.ORION_FILM = window.ORION_FILM || []).push({\n  photo: \"" + jsonEscape(stem) +
+                     "\", camera: \"" + jsonEscape(img.camera) + "\",\n  stocks: [\n";
+    float cx = 0.5f, cy = 0.5f;
+    // Every stock as the tab sets it, then Glow and Fog at 1 on their own.
+    struct Look { int stock; float glow, fog; std::string label; };
+    std::vector<Look> looks;
+    for (int s = 0; s <= film::kStockCount; ++s)
+        looks.push_back({s, film::stock(s) ? film::stock(s)->glow : 0.0f, film::stock(s) ? film::stock(s)->fog : 0.0f, ""});
+    looks.push_back({0, 1.0f, 0.0f, "No film · glow 1"});
+    looks.push_back({0, 0.0f, 1.0f, "No film · fog 1"});
+    looks.push_back({1, 1.0f, 0.0f, "Portrait 400 · glow 1"});
+    looks.push_back({1, 0.0f, 1.0f, "Portrait 400 · fog 1"});
+    looks.push_back({4, 1.0f, 1.0f, "Cine 800T Glow · glow 1 + fog 1"});
+    for (std::size_t li = 0; li < looks.size(); ++li) {
+        const Look& look = looks[li];
+        const int s = look.stock;
+        orion::pipe::Adjustments a;
+        a.contrast = 1.45f;  // the shell's default (DevelopJson.cs)
+        a.filmStock = s;
+        a.filmGlow = look.glow;
+        a.filmFog = look.fog;
+        const auto* st = film::stock(s);
+        if (st) { a.grainAmount = st->grainAmount; a.grainSize = st->grainSize; }
+        d.apply(a);
+        const double ms = d.render();
+        const std::uint32_t w = d.outputWidth(), h = d.outputHeight();
+        const auto px = output16(d, w, h);
+        std::vector<float> rgb(std::size_t(w) * h * 3);
+        for (std::size_t i = 0; i < std::size_t(w) * h; ++i)
+            for (int c = 0; c < 3; ++c) rgb[i * 3 + c] = px[i * 4 + c] / 65535.0f;
+        if (li == 0) std::tie(cx, cy) = subjectOf(rgb, w, h);
+        const std::string base = stem + "-" + std::to_string(li);
+        std::uint32_t ow, oh;
+        writePreview(outDir + "/" + base + ".jpg", rgb, w, h, ow, oh);
+        writeCrop(outDir + "/" + base + "-crop.jpg", rgb, w, h, cx, cy);
+        const std::string name = !look.label.empty() ? look.label : st ? st->name : "No film";
+        js += "    { name: \"" + jsonEscape(name) + "\", file: \"" + base + ".jpg\", crop: \"" + base +
+              "-crop.jpg\", ms: " + std::to_string(ms) + " },\n";
+        std::printf("  %-32s %ux%u  %.1f ms\n", name.c_str(), w, h, ms);
+    }
+    js += "  ],\n});\n";
+    std::ofstream(outDir + "/" + stem + ".js") << js;
     return true;
 }
 

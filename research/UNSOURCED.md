@@ -1561,3 +1561,34 @@ The luminance baseline is sourced (BT.2020, Grundland and Dodgson 2007); the ban
 - **Chosen:** gray = Y · 2^(kBwStops · chroma · Σ w_b(h) s_b), chroma = (max − min) / max, kBwStops = 2. Two stops at full travel is a guess at Lightroom's range, not a measurement of it.
 - **Invariant tested** (`testBlackWhiteMixGpu`): every slider at 0 is exactly Rec.2020 Y; +1 on a pure band colour whose neighbours carry no weight (green) scales its gray by exactly 2^kBwStops = 4; every slider at −1 is 2^−kBwStops on any fully saturated colour.
 - **What would settle it:** Lightroom's B&W mix measured on a rendered colour chart, slider by slider, or a published per-hue filter factor table to map the travel onto.
+
+## §35 - Film emulation's chosen constants - added 2026-12-18
+
+[film-emulation.md](film-emulation.md), `engine/src/pipe/FilmStocks.h`, `FilmModel.cpp`, `film.slang`.
+The curves, the spectral sensitivities, the ISO speed point, the spectral basis and the interpolation are sourced; these are not.
+
+- **Interimage strength** k per stock (0.06 Portra, 0.15 Ektar, 0.08 Vision3, 0.12 the slides, 0 Tri-X): set by eye so each stock's saturation reads as its reputation. The datasheets show the effect (the curves part with exposure) but give no number for it. The thirteen stocks added 2026-12-18 take the class value, 0.08 for a negative and 0.12 for a slide, and none was tuned.
+- **Halation** (replaced 2026-12-18; the by-eye 0.35, 0.25 and 0.02–0.05 are gone): the fraction is T · R, with R computed from Fresnel's equations and total internal reflection (film-emulation.md §3). Unsourced in it: **T = 0.02**, the share of red light the unexposed emulsion passes to the base, measured on one paired CineStill 800T frame (film-emulation.md §3; 0.5 first, which drew a red rim round a sunlit diffuse table that the real frame lacks); **n = 1.48** for cellulose triacetate, a handbook value no film sheet prints; **light reaching the base taken as fully diffuse**; **a base 0.125 mm thick** (Harman prints it for HP5's 35 mm; Kodak prints none for Vision3) for the 0.18 mm radius; the **antihalation layer of every Kodak still stock** whose sheet is silent on it (Portra, Ektar, Gold, UltraMax, Tri-X, T-Max P3200, E100, Kodachrome, EIR), taken as present, so zero; and the green layer's share, 0.3–0.35 of red's, kept from before. What would settle it: a point light photographed on each stock, scanned, and the halo's profile fitted.
+- **Slide projection contrast** 1.3 times the film's own, and clear film at +4 stops over mid-grey (a scanner's white): the direction is Hunt's; the numbers are mine.
+- **The curve past the printed data:** a negative's soft shoulder, D_last + slope · (1 − e^(−Δ)), and a slide held clear above its last point. Only a frame more than three stops over the datasheet's range reaches either.
+- **A mid-grey constant of 1.26** in log10(0.8/S) + 1.26: fitted to Kodak's marked normal exposures, within 0.02.
+- **Tungsten Slide** as a whole: no such stock existed; its curve is Velvia's, its spectral response Vision3's.
+- **Grain** (replaced 2026-12-18): 0.0012 · rms / gradient for every stock. The constant 0.0012 keeps Tri-X where it was (0.035); one grain size, 2 px, for all. The **Print Grain Index bridge**, rms = 4 · PGI / 37, which assumes Portra 400 and Pro 400H grain alike, is unsourced, and Kodak says the two scales cannot be compared: it is the weakest number on this page. Ektar's PGI is printed as "less than 25" and taken as 25. Vision3's rms is read off a curve Kodak says was made with "modified measuring techniques".
+- **The infrared estimate** (2026-12-18): EIR's red row takes 36.6 % of its weight (the IR layer's daylight response past 730 nm, computed from the sheet) from (−2.86, 5.48, −1.62) · RGB, the row through three typical surfaces, neutral 1, foliage (0.05, 0.12, 0.04) → 0.45 and blue sky (0.2, 0.3, 0.6) → 0.1; checked against the hue statistics of 400 real Aerochrome scans (foliage rose to red). The reflectances are typical, not measured; foliage's strong near-infrared reflectance is standard remote-sensing knowledge, but the numbers are mine. The No. 12 filter is a step at 500 nm. What would settle it: a RAW and an EIR frame of the same scene, or a camera with its IR-cut filter removed.
+- **Contrast references** (2026-12-18): a stock's contrast is its green gradient over Portra 400's (negatives, black and white) or Velvia 50's (slides). The choice of reference is mine; the gradients are the sheets'. Black-and-white stocks share the colour negatives' reference, so Tri-X is 1.07.
+- **Mid-grey of the infrared film**, where its three densities average 1.0, and of Vision3 250D and Double-X, isoMid(250), are placed by the rules above, not marked on their sheets.
+- **Softness** assumes a 36 mm frame and treats the MTF as a Gaussian on top of the camera's own blur, so it over-softens a frame that is already soft.
+- **Known artefact:** interimage can make a grey ramp's deep toe move by up to 2e-5 the wrong way, where the three curves' toes cross; the ramp test allows it. Invisible at any display depth.
+
+
+## §36 - Film's Glow and Fog constants - added 2026-12-18
+
+[film-emulation.md §6](film-emulation.md), `engine/src/pipe/DevelopFilm.cpp`, `film_glow_fog.slang`.
+The models are sourced (a glare spread function convolved in linear light, ISO 9358 and Spencer et al. 1995; Koschmieder's airlight); these numbers are not.
+
+- **Glow's PSF:** two Gaussians, σ 0.4 mm and 2.5 mm on a 36 mm frame, the wide one 60 % of the spread light. A stand-in for a heavy-tailed spread function's core and skirt, set by eye on two raws; not fitted to Spencer's eye PSF (which is not a filter's) or to any filter's measured GSF. What would settle it: a point light photographed through a 1/4 Pro-Mist and its profile fitted.
+- **Glow's strength:** 0.5 of all light scattered at Glow 1. A real 1/4 to 1 grade mist filter scatters some fraction of this; no maker publishes the number.
+- **Fog's airlight width** σ 10 mm (a little over a quarter of the frame), and **1 − t = 0.45** at Fog 1. Koschmieder's t depends on depth, which a photograph does not carry, so t is uniform: the fog is as thick at the near car as at the far wall.
+- **The direct image keeps (1 − k)·t** of its weight, 0.275 with both at 1: chosen so both sliders at their ends read as dense fog, not a blur.
+- **Per-stock defaults:** Cine 800T Glow Glow 0.6, Fog 0.2; Tungsten Slide Glow 0.4, Fog 0.3; every other stock 0. Chosen for the look those stocks are known for, the way their grain is; no datasheet says anything about a filter in front of the lens.
+- **The chain's grid,** about 360 pixels on the long side: the narrow Gaussian is 4 pixels there, fine enough that the bilinear lift does not show.

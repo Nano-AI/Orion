@@ -19,7 +19,7 @@
 
 int main(int argc, char** argv) {
     if (argc < 2) {
-        std::fprintf(stderr, "usage: orion-bench <raw-file> [output-prefix | --fusion-sweep | --memory-cycle | --roi | --heavy | --stages [dir] [--demo]]\n");
+        std::fprintf(stderr, "usage: orion-bench <raw-file> [output-prefix | --fusion-sweep | --memory-cycle | --roi | --heavy | --stages [dir] [--demo] | --film [dir]]\n");
         return 2;
     }
     const std::string path = argv[1];
@@ -29,6 +29,8 @@ int main(int argc, char** argv) {
         if (prefix == "--memory-cycle") return bench::memoryCycle(path) ? 0 : 1;
         if (prefix == "--roi") return bench::roiBench(path) ? 0 : 1;
         if (prefix == "--heavy") return bench::heavyTick(path) ? 0 : 1;
+        if (prefix == "--film")
+            return bench::filmDemo(path, argc > 3 ? argv[3] : "docs/film-demo/renders") ? 0 : 1;
         if (prefix == "--stages")
             return bench::stages(path, argc > 3 ? argv[3] : "docs/pipeline-graph/stages",
                                  argc > 4 && std::string(argv[4]) == "--demo") ? 0 : 1;

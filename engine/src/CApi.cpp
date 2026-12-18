@@ -18,6 +18,7 @@
 #include <iterator>
 #include <cstring>
 
+#include "CApiFilm.h"
 #include "CApiGuard.h"
 #include "Engine.h"
 
@@ -263,6 +264,7 @@ orion::pipe::Adjustments toAdjustments(OrionEngine* engine, const OrionAdjustmen
     a.lutStrength     = adj->lut_strength;
     a.grainAmount     = adj->grain_amount;
     a.grainSize       = adj->grain_size;
+    orion::capi::filmFromC(*adj, a);
     a.clarity         = adj->clarity;
     a.sharpenAmount   = adj->sharpen_amount;
     a.sharpenRadius   = adj->sharpen_radius;

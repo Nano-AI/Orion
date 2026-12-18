@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 
 namespace OrionShell;
 
@@ -76,6 +77,7 @@ sealed partial class App {
                 CanvasSlice.Motion.Detach(window);
                 window.UpdateLayout();
                 Dispatcher.UIThread.RunJobs();
+                PoseFilmMenu(window);
                 Shoot(window, Run.Screenshot);
             }
             window.Close();
@@ -140,6 +142,30 @@ sealed partial class App {
 
     /// What --screenshot captures: the panel's frame, or the whole window.
     static Visual? Target;
+
+    /// ORION_FILM_MENU=CATEGORY poses the Film tab's menu open on that category with every thumbnail
+    /// landed; ORION_FILM_ROW=STOCK rests on that stock's row, so the canvas shows it tried.
+    static void PoseFilmMenu(Window window) {
+        if (Environment.GetEnvironmentVariable("ORION_FILM_MENU") is not { } category
+            || window.GetVisualDescendants().OfType<Develop.FilmPicker>().FirstOrDefault() is not { } picker) return;
+        double before = Footprint().Footprint;
+        picker.Menu.ShowAt(picker.Button);
+        Dispatcher.UIThread.RunJobs();
+        if (picker.Menu.Items.OfType<MenuItem>().FirstOrDefault(m => m.Tag as string == category) is { } group) {
+            group.IsSelected = true;
+            group.Open();
+        }
+        Pump(() => Develop.FilmPicker.Order.All(i => Develop.FilmPreviews.Kept(i) != null), 120);
+        Console.WriteLine($"film menu: footprint {before:0} MB before, {Footprint().Footprint:0} MB with the thumbnails' engine open; " +
+                          $"{Develop.FilmPreviews.Bytes / 1024} KB of thumbnails, the last {Develop.FilmPreviews.LastMs:0.0} ms");
+        if (picker.Rows.Values.FirstOrDefault(r => Avalonia.Automation.AutomationProperties.GetName(r.Item)
+                                                   == Environment.GetEnvironmentVariable("ORION_FILM_ROW")) is { Item: { } row }) {
+            row.IsSelected = true;
+            Pump(() => false, 0.3);
+        }
+        window.UpdateLayout();
+        Dispatcher.UIThread.RunJobs();
+    }
 
     static void Shoot(Window window, string path) {
         var target = Target ?? window;

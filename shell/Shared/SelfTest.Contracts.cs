@@ -34,6 +34,8 @@ static partial class SelfTest {
     static partial void ZoomPresetChecks();
     // M6 S6.2 and S6.1: black and white, white balance.
     static partial void ColorChecks();
+    // The Film tab: a stock, its grain, Strength and None.
+    static partial void FilmChecks();
 
     static void CommandChecks() {
         // Every name a control binds to (Commands.Run/CanRun("…") in this tree) is registered.
@@ -57,7 +59,7 @@ static partial class SelfTest {
         Check(Commands.All.Count >= 35, $"{Commands.All.Count} commands registered");
         // Frozen at #380, the Swift `menu` scene's job: a deleted command fails
         // here even when only a key reaches it. A new one is added to the list.
-        string[] registered = ["tab-light", "tab-color", "tab-detail", "tab-optics", "tab-mask", "tab-crop", "tab-presets", "gallery",
+        string[] registered = ["tab-light", "tab-color", "tab-detail", "tab-optics", "tab-mask", "tab-crop", "tab-presets", "tab-film", "gallery",
             "compare", "compare-side-by-side", "compare-link", "compare-swap", "compare-make-select",
             "swap-split", "fit", "actual-size", "show-clipping", "show-shadow-clipping", "show-highlight-clipping",
             "zoom-1-4", "zoom-1-2", "zoom-1-1", "zoom-2-1", "zoom-4-1", "zoom-in", "zoom-out",

@@ -121,7 +121,10 @@ void DevelopPipeline::buildOutputNodes() {
     // would be a second full-resolution round trip for six lines of arithmetic
     // — the trade the creative LUT already lost inside `develop:display`.
     // research/vignette.md, decision #103.
-    nGrade_     = pipeline_.add({"grade + vignette", "colorGrade", {nLinear_},
+    // Film, when a stock is picked, sits between the two (DevelopFilm.cpp):
+    // the grade then works on the film, the way a colourist grades a scan.
+    buildFilmNodes();
+    nGrade_     = pipeline_.add({"grade + vignette", "colorGrade", {nFilm_},
                                  PixelFormat::RGBA16Float, {}});
 
     auxCurveLut_ = pipeline_.addAuxTexture(kCurveResolution, kCurveRows,
@@ -703,15 +706,17 @@ bool DevelopPipeline::regionSupports(const Adjustments& a) {
     // the local denoise that reads them, spots, grain, the creative vignette)
     // or reads more of the frame than a bounded halo (the dark channel's
     // airlight, the clarity pyramid, fusion's plan, the harmonic highlight
-    // fill, the guided filter's radius). Each is a follow-up of #22.
+    // fill, the guided filter's radius, film's halation and its frame-sized
+    // softness, film's glow and fog). Each is a follow-up of #22.
     // ⚠ A deny-list: a new field is allowed until someone says otherwise, so
     // the size check makes them say. Decide whether it knows its position or
     // reads past the halo, refuse it here if so, then update the number.
-    static_assert(sizeof(Adjustments) == 3504, "classify the new Adjustments field for regions");
+    static_assert(sizeof(Adjustments) == 3520, "classify the new Adjustments field for regions");
     return !a.cropPreview && a.maskCount == 0 && a.spotCount == 0 &&
            a.grainAmount <= 0.0f && a.vignetteAmount == 0.0f &&
            a.dehaze == 0.0f && a.clarity == 0.0f && a.fusion == 0.0f &&
-           a.highlightRecovery <= 0.0f && !guideNeeded(a);
+           a.highlightRecovery <= 0.0f && !guideNeeded(a) &&
+           (a.filmStock == 0 || a.filmAmount <= 0.0f) && a.filmGlow <= 0.0f && a.filmFog <= 0.0f;
 }
 
 void DevelopPipeline::setGridStep(float step) {

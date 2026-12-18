@@ -61,7 +61,7 @@ PHOTO = next((SAMPLES / c for c in PHOTO_CANDIDATES if (SAMPLES / c).is_file()),
              next((p for p in sorted(SAMPLES.glob("*")) if p.suffix.lower() in RAW_SUFFIXES
                    and p.is_file() and p.name != "_PIC8095.ARW"), SAMPLES / PHOTO_CANDIDATES[0]))
 
-TABS = ["Light", "Color", "Detail", "Optics", "Mask", "Crop", "Presets"]
+TABS = ["Light", "Color", "Detail", "Optics", "Mask", "Crop", "Presets", "Film"]
 
 # Measured 2026-10-29: 2.1 s a frame. Generous, and well below anyone's
 # patience: a deleted dispatch is reported by this timeout, once per tab.

@@ -10,7 +10,7 @@ namespace OrionShell;
 /// at least its name wide, and the names share what is left of the bar evenly
 /// as room each side: `TabPadding` at most, never under `TabRoomMin`; a face
 /// whose names need more than 322 at that raises the column's floor. At the
-/// widest the seven cells are equal, with `TabRoom` each side of the widest
+/// widest the eight cells are equal, with `TabRoom` each side of the widest
 /// name: 560 where that holds, else wider, up to `ToolColCap`.
 public partial class MainWindow {
     public const double ToolColBase = 560, ToolColCap = 600, TabRoom = 7.75, TabRoomMin = 4;

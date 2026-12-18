@@ -52,6 +52,20 @@ static class AgentKeys {
             + "which is an unsharp mask on edges"),
         ["lutStrength"] = new("unitless", 0, 1), ["fusion"] = new("unitless", 0, 1),
         ["grainAmount"] = new("unitless", 0, 0.06), ["grainSize"] = new("pixels", 1.2, 8),
+        // The stock list grows at the end of FilmStocks.h, so the range and the
+        // names come from the engine rather than a copy that goes stale.
+        ["filmStock"] = new("index", 0, Develop.DevelopFacade.orion_film_stock_count(),
+            "the Film tab's stock: 0 none, " + string.Join(", ", Enumerable.Range(1, Develop.DevelopFacade.orion_film_stock_count())
+                .Select(i => $"{i} {Develop.FilmPanel.StockName(i)}"))
+            + ". It replaces the tone and color rendering between white "
+            + "balance and the color grade, so grade on top of it. The tab also sets grainAmount, grainSize, filmGlow and filmFog "
+            + "with it; send those too if you want the stock's own"),
+        ["filmAmount"] = new("unitless", 0, 1, "how much of filmStock's rendering: 0 is none, 1 the whole stock"),
+        ["filmHalation"] = new("unitless", 0, 3, "the glow round highlights, as a multiple of the stock's own: 0 none, 1 the stock as made"),
+        ["filmGlow"] = new("unitless", 0, 1, "a diffusion filter's bloom: a share of all the light spread wide, so bright areas glow into their "
+            + "surroundings and contrast softens; works with or without filmStock. The tab sets the stock's own with filmStock"),
+        ["filmFog"] = new("unitless", 0, 1, "haze in front of the lens: blacks lifted and contrast lowered by the scene's own light, so it "
+            + "fogs warm under tungsten and cool under a blue sky; works with or without filmStock. The tab sets the stock's own with filmStock"),
         ["vignetteAmount"] = new("EV", -3, 3,
             "the exposure change at the corners of the COMPOSITION, not the sensor frame: the circle is the crop's (decision #103), so it "
             + "follows a crop or a straighten and its centre is the displayed picture's centre. Negative darkens the corners, positive "

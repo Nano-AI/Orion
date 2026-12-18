@@ -1,0 +1,172 @@
+<!doctype html>
+<!-- The Film tab on real RAWs. Renders are not committed; make them with
+     for f in samples/*.ARW; do ./build/apps/bench/orion-bench "$f" --film; done
+     and add a <script src="renders/STEM.js"> below for each photograph. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orion · Film</title>
+<style>
+@font-face { font-family: "Archivo"; src: url("../../web/fonts/Archivo-var.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+:root {
+  --ground: #0b0b0c; --panel: #131315; --raised: #1c1c1e; --line: #242427; --line-2: #3a3a3e;
+  --text: #ececee; --text-2: #b9b9be; --dim: #8d8d93; --accent: #8f9bc4;
+  --sans: "Archivo", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: var(--ground); color: var(--text); font: 400 15px/1.45 var(--sans); }
+body { display: grid; grid-template-columns: 1fr 300px; grid-template-rows: 100%; }
+main { position: relative; display: grid; grid-template-rows: 1fr auto; min-width: 0; padding: 20px; gap: 16px; }
+
+.stage { position: relative; min-height: 0; display: grid; place-items: center; }
+.frame { position: relative; max-width: 100%; max-height: 100%; cursor: ew-resize; touch-action: none; user-select: none; }
+.frame img { display: block; max-width: 100%; max-height: calc(100vh - 230px); object-fit: contain; }
+.frame .after { position: absolute; inset: 0; width: 100%; height: 100%; clip-path: inset(0 0 0 var(--split, 50%)); }
+.divider { position: absolute; top: 0; bottom: 0; left: var(--split, 50%); width: 1px; background: #fff; box-shadow: 0 0 0 0.5px rgba(0,0,0,.4); pointer-events: none; }
+.divider::after { content: ""; position: absolute; top: 50%; left: -14px; width: 28px; height: 28px; margin-top: -14px; border-radius: 50%;
+  background: rgba(255,255,255,.92) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M11 9l-5 5 5 5M17 9l5 5-5 5' fill='none' stroke='%23111' stroke-width='1.6'/%3E%3C/svg%3E") center/28px; }
+.tag { position: absolute; top: 10px; padding: 3px 8px; border-radius: 4px; background: rgba(11,11,12,.72); font-size: 12px; color: var(--text-2); pointer-events: none; }
+.tag.l { left: 10px; } .tag.r { right: 10px; color: var(--text); }
+
+.detail { display: flex; gap: 12px; align-items: end; }
+.detail figure { display: grid; gap: 6px; }
+.detail img { width: 150px; height: 150px; border-radius: 4px; display: block; image-rendering: auto; }
+.detail figcaption { font-size: 12px; color: var(--dim); }
+.detail p { max-width: 46ch; color: var(--dim); font-size: 13px; margin-left: 8px; }
+
+aside { border-left: 1px solid var(--line); background: var(--panel); padding: 20px 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; }
+h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; padding: 0 6px; }
+.photos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.photos button { padding: 0; border: 2px solid transparent; border-radius: 6px; overflow: hidden; background: none; cursor: pointer; aspect-ratio: 3/2; }
+.photos button { position: relative; }
+.photos button img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photos .set { position: absolute; left: 4px; bottom: 4px; padding: 1px 6px; border-radius: 3px; background: rgba(11,11,12,.72); color: var(--text-2); font-size: 11px; }
+.photos button[aria-pressed="true"] { border-color: var(--accent); }
+ol { list-style: none; padding: 0; display: grid; gap: 2px; }
+ol button { width: 100%; text-align: left; padding: 9px 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; cursor: pointer; display: grid; gap: 1px; }
+ol button:hover { background: var(--raised); }
+ol button[aria-pressed="true"] { background: var(--raised); box-shadow: inset 2px 0 0 var(--accent); }
+ol small { color: var(--dim); font-size: 12px; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.keys { margin-top: auto; padding: 0 6px; color: var(--dim); font-size: 12px; }
+kbd { font: inherit; padding: 1px 5px; border: 1px solid var(--line-2); border-radius: 3px; color: var(--text-2); }
+
+@media (max-width: 760px) {
+  body { grid-template-columns: 1fr; grid-template-rows: auto auto; height: auto; }
+  aside { border-left: 0; border-top: 1px solid var(--line); }
+  .frame img { max-height: 70vh; }
+  .detail p { display: none; }
+}
+</style>
+</head>
+<body>
+<main>
+  <div class="stage">
+    <div class="frame" id="frame">
+      <img id="before" alt="The photograph with no film">
+      <img id="after" class="after" alt="">
+      <div class="divider"></div>
+      <span class="tag l">No film</span>
+      <span class="tag r" id="tagR"></span>
+    </div>
+  </div>
+  <div class="detail">
+    <figure><img id="cropB" alt="1:1 detail, no film"><figcaption>No film, 1:1</figcaption></figure>
+    <figure><img id="cropA" alt=""><figcaption id="cropCap"></figcaption></figure>
+    <p id="note"></p>
+  </div>
+</main>
+<aside>
+  <h1>Film</h1>
+  <div class="photos" id="photos"></div>
+  <ol id="stocks"></ol>
+  <p class="keys"><kbd>↑</kbd> <kbd>↓</kbd> change stock · drag the photo to compare · rendered by Orion's engine from the camera's RAW</p>
+</aside>
+
+<script>
+// What each stock is built from (research/film-emulation.md §2).
+const ABOUT = {
+  "No film": ["The photograph as Orion develops it", "Nothing applied."],
+  "Portrait 400": ["Kodak Portra 400 · colour negative", "Soft contrast and a long, forgiving shoulder: highlights roll off instead of clipping."],
+  "Vivid 100": ["Kodak Ektar 100 · colour negative", "Strong interimage effect, so saturated colour, and a fine grain."],
+  "Cine 500T": ["Kodak Vision3 500T · motion picture negative", "Tungsten-balanced cine stock, low contrast, visible grain."],
+  "Cine 800T Glow": ["Vision3 500T without its backing", "With the anti-halation layer gone, light bounces off the base and returns as a red glow round bright lights. Look at the crop."],
+  "Slide 50": ["Fujifilm Velvia 50 · colour reversal", "Projected, not scanned: deep shadows and dense colour."],
+  "Tungsten Slide": ["Hypothetical: Vision3 on Velvia's curve", "No such stock existed; a reversal of a tungsten cine film, with halation."],
+  "Mono 400": ["Kodak Tri-X 400 · black and white negative", "Panchromatic response from Kodak's sensitivity curve, and its grain."],
+};
+// Sets of renders, each a folder orion-bench --film wrote. The page polls
+// them every 5 s, so renders that land while the engine work runs show up.
+const SETS = [["renders/", "Film"]];
+const STEMS = ["_PIC8095", "_PIC8220"];
+let photos = [];
+async function load() {
+  const out = [];
+  for (const [dir, label] of SETS) for (const stem of STEMS) {
+    try {
+      const r = await fetch(dir + stem + ".js", {cache: "no-store"});
+      if (!r.ok) continue;
+      window.ORION_FILM = []; new Function(await r.text())();
+      const m = window.ORION_FILM[0]; m.dir = dir; m.label = label; out.push(m);
+    } catch (e) {}
+  }
+  return out;
+}
+const about = (n) => ABOUT[n] || ["", ""];
+const $ = (id) => document.getElementById(id);
+let p = 1, s = 4;
+
+function render() {
+  const ph = photos[p], st = ph.stocks[s], base = ph.stocks[0], dir = ph.dir;
+  const v = (x) => dir + x + "?" + (x === st.file || x === st.crop ? st.ms : base.ms);
+  $("before").src = v(base.file); $("after").src = v(st.file);
+  $("cropB").src = v(base.crop); $("cropA").src = v(st.crop);
+  $("tagR").textContent = st.name; $("cropCap").textContent = st.name + ", 1:1";
+  $("after").alt = "The photograph through " + st.name;
+  $("note").textContent = about(st.name)[1];
+  document.querySelectorAll("#stocks button").forEach((b, i) => b.setAttribute("aria-pressed", i === s));
+  document.querySelectorAll("#photos button").forEach((b, i) => b.setAttribute("aria-pressed", i === p));
+}
+
+function build() {
+  $("photos").replaceChildren(); $("stocks").replaceChildren();
+  photos.forEach((ph, i) => {
+    const b = document.createElement("button");
+    b.innerHTML = `<img src="${ph.dir + ph.stocks[0].file}" alt="${ph.photo}, ${ph.camera}"><span class="set">${ph.label}</span>`;
+    b.onclick = () => { p = i; s = Math.min(s, photos[p].stocks.length - 1); build(); };
+    $("photos").append(b);
+  });
+  photos[p].stocks.forEach((st, i) => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.innerHTML = `<span>${st.name}</span><small>${about(st.name)[0]}</small>`;
+    b.onclick = () => { s = i; render(); };
+    li.append(b); $("stocks").append(li);
+  });
+  render();
+}
+
+const frame = $("frame");
+const split = (e) => {
+  const r = frame.getBoundingClientRect();
+  frame.style.setProperty("--split", Math.min(100, Math.max(0, (e.clientX - r.left) / r.width * 100)) + "%");
+};
+frame.addEventListener("pointerdown", (e) => { frame.setPointerCapture(e.pointerId); split(e); });
+frame.addEventListener("pointermove", (e) => { if (e.buttons) split(e); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    s = (s + (e.key === "ArrowDown" ? 1 : -1) + photos[p].stocks.length) % photos[p].stocks.length;
+    render();
+  }
+});
+let sig = "";
+async function poll() {
+  const next = await load();
+  const nsig = JSON.stringify(next.map((m) => [m.dir, m.photo, m.stocks.length, m.stocks.map((x) => x.ms)]));
+  if (nsig !== sig && next.length) { sig = nsig; photos = next; p = Math.min(p, photos.length - 1); s = Math.min(s, photos[p].stocks.length - 1); build(); }
+}
+poll(); setInterval(poll, 5000);
+</script>
+</body>
+</html>

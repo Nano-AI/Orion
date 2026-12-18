@@ -58,6 +58,7 @@ static class SyncSettings {
         4 => ["sharpenAmount", "sharpenRadius", "sharpenMasking", "denoiseLuma", "denoiseColor", "denoiseDetail", "denoiseNlm",
               "denoiseSmoothness", "lensDistortion", "lensVignette", "lensCaRed", "lensCaBlue"],
         5 => ["clarity", "texture", "dehaze", "fusion", "lutStrength", "grainAmount", "grainSize", "vignetteAmount", "vignetteFieldAngle"],
+        6 => ["filmStock", "filmAmount", "filmHalation", "filmGlow", "filmFog"],
         _ => [],
     };
 

@@ -153,6 +153,10 @@ int main(int argc, char** argv) {
     testMaskGeometryInverse();
     gpu(testLocalAdjustments);
     gpu(testBlackWhiteMixGpu);
+    testFilmModel();
+    gpu(testFilmKernelGpu);
+    gpu(testFilmGraphGpu);
+    gpu(testFilmGlowFogGpu);
     testWhiteBalanceNeutral();
     gpu(testWhiteBalanceAtGpu);
     gpu(testMaskRangeGpu);

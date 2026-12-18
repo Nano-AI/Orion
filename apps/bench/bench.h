@@ -45,6 +45,7 @@ bool heavyTick(const std::string& path);
 
 /// One PNG per stage plus per-node timings, for docs/pipeline-graph.
 bool stages(const std::string& path, const std::string& outDir, bool demo);
+bool filmDemo(const std::string& path, const std::string& outDir);
 
 /// The developed output as 16-bit unsigned; see the definition for why it has
 /// to be format-aware.
