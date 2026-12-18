@@ -140,8 +140,14 @@ public sealed class EngineModel : INotifyPropertyChanged {
     (Avalonia.Rect Uv, Avalonia.PixelSize Pixels)? _asked;
     bool _askedRest, _posted, _regionRested, _refused;   // _refused: the region refused a hand's render; until the next shown
     DispatcherTimer? _landing;
+    /// The view whose rest render failed, until a render is shown. Asked again, it would
+    /// fail again, and the failure's own Timing change makes the canvas ask it again
+    /// (CanvasPanel.Refresh, Tell): a Render-priority chain that never lets the loop go.
+    (Avalonia.Rect Uv, Avalonia.PixelSize Pixels)? _failed;
+    bool _lastFailed;
 
     void Ask((Avalonia.Rect Uv, Avalonia.PixelSize Pixels) view, bool rest) {
+        if (rest && view == _failed) return;
         (_asked, _askedRest) = (view, rest);
         if (_posted) return;
         _posted = true;
@@ -155,8 +161,10 @@ public sealed class EngineModel : INotifyPropertyChanged {
         if (s.Busy) { Watch(); return; }
         _asked = null;
         if (Covered(view, _askedRest)) return;
-        if (_askedRest) Render(preview: false, ViewRegion.Around(view, ViewRegion.RestMargin));
-        else Hand(s, ViewRegion.Around(view, ViewRegion.HandMargin));
+        if (_askedRest) {
+            Render(preview: false, ViewRegion.Around(view, ViewRegion.RestMargin));
+            if (_lastFailed) _failed = view;
+        } else Hand(s, ViewRegion.Around(view, ViewRegion.HandMargin));
     }
 
     /// A region round where a hand is panning to: never the whole graph, which
@@ -280,24 +288,23 @@ public sealed class EngineModel : INotifyPropertyChanged {
         if (!CanLeave()) return false;
         int from = Current;
         _list.Go(index);
-        return Show(from);
+        return Show(from >= 0 && Math.Abs(index - from) == 1 ? index - from : 0);   // a jump has no direction
     }
 
-    /// The arrow keys (Library.neighbor): false at either end, where nothing reopens.
-    /// A held key coalesces: each press shows the kept picture, and only the
-    /// photo it stops on waits for a session (ISessionSource.Request).
-    public bool Next() { int from = Current; return CanLeave() && _list.Next() && Show(from); }
-    public bool Previous() { int from = Current; return CanLeave() && _list.Previous() && Show(from); }
+    /// A step to `index`, however far: it travels toward it, where Open jumps. False
+    /// outside the list. A held key coalesces: each press shows the kept picture, and
+    /// only the photo it stops on waits for a session (ISessionSource.Request).
+    public bool Step(int index) { int from = Current; return CanLeave() && _list.Go(index) && Show(Math.Sign(index - from)); }
 
     /// Preview-first: the kept picture now, the session when it is ready,
     /// which for a kept session is before this returns. A photo with neither
     /// shows the camera's embedded preview while it decodes, read once the
     /// decode has started beside it. False when the photo will not open, as
     /// far as is known by then.
-    bool Show(int from) {
+    bool Show(int direction) {
         Close();
-        int index = Current, step = index - from;
-        _source.Hint(index, from >= 0 && Math.Abs(step) == 1 ? step : 0);   // a jump has no direction
+        int index = Current;
+        _source.Hint(index, direction);
         Status = "";
         if (_source.Picture(index) is { } picture) Shown.Show(picture, Graph.Preview);
         else Shown.Clear();
@@ -367,7 +374,7 @@ public sealed class EngineModel : INotifyPropertyChanged {
     public void Close() {
         _asked = null;   // a view's render belongs to the photo it was for
         _landing?.Stop();
-        _region = null;
+        _region = _failed = null;
         _previewRead = false;
         if (_session != null) {
             Leaving?.Invoke();
@@ -458,7 +465,7 @@ public sealed class EngineModel : INotifyPropertyChanged {
         if (view is { } v) {
             // Before the region, whose submit this read would otherwise wait behind.
             if (!Interacting) Preview(s);
-            graph = s.RenderRegion(v.Uv, v.Pixels, Interacting, wait: false);
+            graph = RegionRender(s, v.Uv, v.Pixels, Interacting);
         }
         if (graph == Graph.None) graph = s.Render(preview);
         // Out of GPU memory: the decoded neighbours are a convenience, the photo on
@@ -467,6 +474,10 @@ public sealed class EngineModel : INotifyPropertyChanged {
         if (view == null || Interacting) _previewRead = false;
         return Present(s, graph, graph == Graph.Region ? view : null, sw, rested: !Interacting);
     }
+
+    /// The region render, for a test to make fail (selftest FailedRenderChecks): a GPU fault is not to be had on demand.
+    internal Func<Session, Avalonia.Rect, Avalonia.PixelSize, bool, Graph> RegionRender =
+        (s, uv, pixels, interacting) => s.RenderRegion(uv, pixels, interacting, wait: false);
 
     /// The small whole-frame pass: what the histogram reads while the full
     /// graph waits, and the picture under a pan until the next region. Read
@@ -481,11 +492,12 @@ public sealed class EngineModel : INotifyPropertyChanged {
         double render = sw.Elapsed.TotalMilliseconds;
         sw.Restart();
         var size = s.Size(graph);
-        if (size == default) {
+        _lastFailed = size == default;
+        if (_lastFailed) {
             SetTiming("render failed: " + s.LastError);
             return (render, 0);
         }
-        (_region, _regionRested, _refused) = (region, rested, false);
+        (_region, _regionRested, _refused, _failed) = (region, rested, false, null);
         Shown.ShowLive(s, graph, region?.Uv);
         double copy = sw.Elapsed.TotalMilliseconds;
         Last = (render, copy);

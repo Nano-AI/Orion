@@ -120,6 +120,10 @@ public sealed class LibraryModel {
     /// Something a view shows changed: a mark, the filter, the folder.
     public event Action? Changed;
 
+    /// The filter or the order was chosen, raised after Changed: the strip shows the open photo again.
+    /// A mark, a batch of sidecar reads or a folder raises Changed alone, so a scroll the hand made stays.
+    public event Action? Rearranged;
+
     /// Every photograph in the folder, in EngineModel.Photos order.
     public IReadOnlyList<Photo> Photos {
         get {
@@ -146,7 +150,7 @@ public sealed class LibraryModel {
     public Filter Current {
         get => _filter;
         // The one moment a selection can come to hold photos nobody can see.
-        set { if (_filter != value) { _filter = value; Selection.Confine(VisiblePaths); Changed?.Invoke(); } }
+        set { if (_filter != value) { _filter = value; Selection.Confine(VisiblePaths); Changed?.Invoke(); Rearranged?.Invoke(); } }
     }
 
     /// The photograph on the canvas, if any.
@@ -160,6 +164,14 @@ public sealed class LibraryModel {
         Filter.Picked => p.Picked,
         _ => true,
     });
+
+    /// Where the arrow keys go from list position `from`: the nearest photo in view
+    /// past it, in the strip's order, which is the list's (Sort). From a photo the
+    /// filter hides, on from where it sits; from none, the first in view. Null at
+    /// either end, or with nothing in view.
+    public Photo? Neighbour(int from, int direction) =>
+        from < 0 ? Visible.FirstOrDefault()
+        : direction > 0 ? Visible.FirstOrDefault(p => p.Index > from) : Visible.LastOrDefault(p => p.Index < from);
 
     public int RejectedCount => Photos.Count(p => p.Rejected);
 
@@ -178,6 +190,7 @@ public sealed class LibraryModel {
             : Photos.OrderBy(p => p.Path, byName);
         EngineModel.Shared.Reorder(sorted.Select(p => p.Path).ToList());
         Changed?.Invoke();
+        Rearranged?.Invoke();
     }
 
     // ── Marks (Library.swift's Ratings), in the sidecar ─────────────────────

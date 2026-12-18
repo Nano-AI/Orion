@@ -3,7 +3,7 @@
 Where the project stands and what comes next.
 Keep it to this page: history is `git log`, work is [GitHub issues](https://github.com/Nano-AI/Orion/issues).
 
-**Updated:** 2026-11-07
+**Updated:** 2026-11-28
 
 ## Where it stands
 
@@ -15,6 +15,13 @@ Shipped on `main`: export off macOS in sRGB, Display P3 and Adobe RGB with the c
 White balance has Lightroom's selector (W, a click on a neutral) and menu (As shot, Auto as grey world, six presets on the CIE daylight locus and illuminant A), S6.1, `research/white-balance.md`.
 
 `main` passes every gate on a real Mac, on a Linux machine with an RTX 3070 (`tools/open-pr.sh` runs there too) and in CI on all three systems (issues 37 and 41 closed, #47, #48).
+
+Orion is Apache-2.0 again since 2026-11-27, every revision; `NOTICE` credits the creator and goes with every redistributed copy.
+
+**v0.6.0-alpha.3 is out** (2026-11-20, tag on `1a3c944`): seven changes from alpha 2 testers, PRs 75 to 81, and the licence map PR 82.
+Tool tabs show their names; secondary text is 7:1 on the panel and the selftest holds an 11 floor; a first-run hint and an Open-a-folder button on the welcome; a Batch menu (copy, paste, sync, select all, export all) and a toolbar that fits from 1100 wide; Windows keeps the system title bar; four causes of the strip's dead wheel fixed; a Path mask, filled by Skia into the kind 4 matte (`research/masking.md`).
+Not tried on real Windows or Linux hardware: the title bar and strip fixes above all.
+The release carries Velopack's feed, so alpha 2 installs are offered it, and GLib's and gettext's source for the two LGPL libraries the Mac bundle now ships.
 
 This session (PRs 57 to 60), measured with `tools/bench.py --ab` on the RTX 3070 at 42 MP:
 
@@ -35,6 +42,10 @@ This session (PRs 57 to 60), measured with `tools/bench.py --ab` on the RTX 3070
 
 On a GPU slower than 160 ms a render, a burst of typed values or held keys read the histogram and flat frame once per render; `Settled` now times the gap between renders, so it reads once, after the last.
 The clipping overlay's pixel checks wait for the canvas to hold the newest render's copy: on WARP that settle read had been landing it for them, and a copy stand-in that lands 200 ms late now shows it on any GPU; the histogram drag check also waits for the photo it reopens.
+A rest render that fails past fit (a lost device, shaders older than the engine) is asked once per view: the failure redrew the canvas, which asked for the landing view again, and that Render-priority chain froze the UI thread under a gliding spring (the Linux selftest spun 2 h 47 min on a tree with stale shaders beside the app).
+
+A binary and a kernel that disagree on a parameter block's size now fail the render by name on Metal too ("kernel 'geometry' (node 'geometry') takes a 112-byte parameter block but was given 128"), from Metal's reflected `bufferDataSize`; it had rendered one flat black frame when a stale binary loaded today's metallibs.
+A Metal command buffer dropped before its commit now ends its encoder, where Metal had aborted the process.
 
 ## Next, in order
 
@@ -50,8 +61,15 @@ The clipping overlay's pixel checks wait for the canvas to hold the newest rende
 
 ## Hazards worth knowing
 
+- Homebrew's OpenCV 5.1 brought 27 more dylibs into the Mac bundle (PR 82, `planning/LICENSE-AUDIT.md`): GLib and libintl are LGPL-2.1+, so every release that ships them carries their source; the same duty is unmet for libquadmath; `opencv@4` or a GLib-free HarfBuzz would drop them.
+- A path-masked photo opened in alpha 2 shows the mask as empty, and an edit there drops the path.
+- Two wall-clock checks each failed once on GitHub's macOS runners on release day and passed on a re-run: the selftest's "four renders each 200 ms long" (`SelfTest.Layout.cs`) and orion-tests' "node times sum to within a factor of 3" on Dawn.
+- `ParityChecks`' photo half (31 checks) runs in the gates since `FilteredSteps` waits for the photo it reopens; before that, `SelfTest.Parity.cs:27` returned while that photo was still decoding.
+  Two of its checks fail on Windows and are skipped there, issue 88.
+- `shell/bin-native/present_test` cannot open a RAW by a relative path, which is what `open-pr.sh` passes by default: set `ORION_SAMPLES` to an absolute folder.
 - `samples/_PIC8095.ARW` has people in the plaza at its base: fine as a test frame, never for a published render.
-- The mask selftest checks need a lit sample: on a near-black frame their +10 of 255 never arrives, though the masks work.
+- Most mask selftest checks need a lit sample: the radial, brush, path bulge and path feather checks want +10 of 255 at fixed points, which a dark subject never gives though the masks work (the bulge reads 9.6 on `underexposedsubject.ARW`).
+  The path's inside and corner-drag checks compare with the same +1.5 EV unmasked, so they hold on any photo that is not black or blown at their points.
 - On the Linux machine another process holds 2 GB of the 8 GB card for good; two Orion GPU runs at once run each other out of memory, so every gate and bench there goes under one lock (`flock`).
 - On Linux the shim builds only when CMake is configured with `-DORION_SHELL_DIR=shell`, and `dotnet build` does not copy it next to the app (`open-pr.sh` does).
 - 42 MP with clarity, denoise and texture on: a Luminance tick of the full graph is 155 ms in the engine and 161 ms in the app, against 69 ms of GPU work; the slowest node is `denoise:blur 0` at 5.1 ms (RTX 3070, `tools/bench.py --scenarios drag-heavy,engine-heavy`, GPU timestamps).
