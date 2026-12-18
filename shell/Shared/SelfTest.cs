@@ -78,6 +78,7 @@ static partial class SelfTest {
               $"Icons draws all {symbols.Count} SF Symbols the app names" + (missing.Count > 0 ? $"; missing {string.Join(", ", missing)}" : ""));
 
         CommandChecks();
+        WindowButtonChecks();
         UpdateChecks();
         FeedbackChecks();
         PhotoListNavigation();
