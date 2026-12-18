@@ -60,6 +60,7 @@ public sealed class SectionPlate : StackPanel {
         ["Sharpening"] = "triangle", ["Noise reduction"] = "waveform", ["Grain"] = "grain", ["Vignette"] = "vignette",
         ["Lens"] = "camera.aperture", ["Perspective"] = "perspective", ["Capture"] = "camera",
         ["Masks"] = "theatermasks.fill", ["Spots"] = "bandage", ["Aspect"] = "aspectratio", ["Rotate"] = "rotate.right",
+        ["Film stock"] = "film",
     };
 
     public SectionPlate(string title, string? info = null, params Control[] rows) {

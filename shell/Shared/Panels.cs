@@ -26,9 +26,9 @@ public static class Panels {
     public sealed record Entry(string Name, Region Region, int Order, Type Type, string? Tab = null);
 
     /// ToolTab in OrionApp+Chrome.swift, in its order.
-    public static readonly string[] Tabs = ["Light", "Color", "Detail", "Optics", "Mask", "Crop", "Presets"];
+    public static readonly string[] Tabs = ["Light", "Color", "Detail", "Optics", "Mask", "Crop", "Presets", "Film"];
     /// Each tab's icon (#350): beside its name on the chosen tab, alone on the rest.
-    public static readonly string[] TabIcons = ["sun.max", "circle.3", "magnifyingglass", "camera.aperture", "theatermasks.fill", "crop", "square.stack"];
+    public static readonly string[] TabIcons = ["sun.max", "circle.3", "magnifyingglass", "camera.aperture", "theatermasks.fill", "crop", "square.stack", "film"];
 
     /// Every registered panel in this assembly, by region then order.
     public static IReadOnlyList<Entry> All { get; } = Index(

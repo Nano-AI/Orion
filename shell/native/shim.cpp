@@ -32,6 +32,7 @@ static void defaults(OrionAdjustments& a) {
     a.crop_w = 1; a.crop_h = 1;
     a.lut_strength = 1;
     a.grain_size = 1.5f;
+    a.film_amount = 1; a.film_halation = 1;
     a.vignette_field_angle = 45;
     a.sharpen_radius = 1;
 }

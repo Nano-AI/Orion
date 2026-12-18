@@ -356,7 +356,7 @@ public sealed class EngineModel : INotifyPropertyChanged {
     static readonly Dictionary<string, System.Text.Json.Nodes.JsonNode?> Resets =
         DevelopJson.Defaults().ToDictionary(p => Session.Snake(p.Key), p => p.Value);
 
-    static float Reset(string field, int index) => Resets.GetValueOrDefault(field) switch {
+    internal static float Reset(string field, int index) => Resets.GetValueOrDefault(field) switch {
         System.Text.Json.Nodes.JsonArray a => index < a.Count ? DevelopJson.Float(a[index]) ?? 0 : 0,
         var v => DevelopJson.Float(v) ?? 0,
     };

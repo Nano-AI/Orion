@@ -11,10 +11,10 @@ static partial class SelfTest {
     static string Fixtures => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Fixtures"));
     static byte[] FixtureEdit(string fixture) => Sidecar.Read(Path.Combine(Fixtures, Path.ChangeExtension(fixture, ".ARW")))!.Develop!;
 
-    // The sidecar's keys, frozen from the Swift app's EditHistory.swift at #380 (GoldenChecks), and the two black and white added since.
+    // The sidecar's keys, frozen from the Swift app's EditHistory.swift at #380 (GoldenChecks), the two black and white added since, and the five of film.
     static readonly string[] DevelopKeys = [
         "blackWhite", "blacks", "bwMix", "clarity", "contrast", "cropH", "cropW", "cropX", "cropY", "curve", "dehaze", "denoiseColor",
-        "denoiseDetail", "denoiseLuma", "denoiseNlm", "denoiseSmoothness", "exposureEv", "fusion", "gradeBalance",
+        "denoiseDetail", "denoiseLuma", "denoiseNlm", "denoiseSmoothness", "exposureEv", "filmAmount", "filmFog", "filmGlow", "filmHalation", "filmStock", "fusion", "gradeBalance",
         "gradeHighlight", "gradeMidtone", "gradeShadow", "grainAmount", "grainSize", "highlightRecovery",
         "highlights", "hueShift", "layers", "lensCaBlue", "lensCaRed", "lensChoice", "lensDistortion", "lensVignette",
         "localTintAxis", "lumShift", "lutStrength", "maskComponents", "maskRefine", "maskSpace", "perspectiveAspect",

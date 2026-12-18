@@ -145,7 +145,7 @@ static partial class SelfTest {
 
         // At the column's narrowest and widest, whichever tab is chosen, every name is shown and lies inside its cell, whole, with
         // the room the names' face leaves at 322 (TabRoomNow each side), and no cell moves when the choice does; at
-        // the widest the seven cells are equal, as a segmented control's are.
+        // the widest the eight cells are equal, as a segmented control's are.
         var column = window.FindControl<Grid>("Body")!.ColumnDefinitions[2];
         var cramped = new List<string>();
         double tightest = double.MaxValue, bar = 2 * window.TabRoomNow;

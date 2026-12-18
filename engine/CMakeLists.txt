@@ -25,6 +25,7 @@ add_library(orion_engine STATIC
     src/CApi.cpp
     src/CApiExport.cpp
     src/CApiDisplay.cpp
+    src/CApiFilm.cpp
     src/Engine.cpp
     src/EngineMemory.cpp
     src/EngineWhiteBalance.cpp
@@ -44,6 +45,8 @@ add_library(orion_engine STATIC
     src/pipe/DevelopMask.cpp
     src/pipe/DevelopNeutral.cpp
     src/pipe/DevelopOutput.cpp
+    src/pipe/DevelopFilm.cpp
+    src/pipe/FilmModel.cpp
     src/pipe/DisplayCopy.cpp
     src/pipe/CubeLut.cpp
     src/pipe/LensDatabase.cpp

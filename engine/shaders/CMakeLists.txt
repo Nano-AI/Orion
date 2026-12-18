@@ -41,6 +41,9 @@ set(ORION_SHADERS
     denoise_chroma_up:denoiseChromaUp
     lens:lensCorrect
     color_grade:colorGrade
+    film:filmEmulate
+    film_halo_down:filmHaloDown
+    film_glow_fog:filmGlowFog
     sharpen:sharpen
     color_matrix:cameraToWorking
     huesat:hueSatMap

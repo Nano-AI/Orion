@@ -19,7 +19,7 @@ public partial class MainWindow : Window {
     public MainWindow() : this("Light") { }
 
     /// The tool column's floor: the boards' 322, which every panel is laid out
-    /// for (seven tabs side by side), raised only where the tab names' face cannot
+    /// for (eight tabs side by side), raised only where the tab names' face cannot
     /// fit them in it. Its widest is ToolColMax, measured from the
     /// tab names' face (MainWindow.ToolColumn.cs, #403): 560 where that face
     /// allows, since past it a slider is longer than any hand needs and the photo pays.
@@ -171,7 +171,7 @@ public partial class MainWindow : Window {
     }
 
     /// Shows a tab's panels. On a click the pill eases from the old tab to the
-    /// new one (a FLIP: transforms only); a key (⌘1–7) or reduced motion lands at once.
+    /// new one (a FLIP: transforms only); a key (⌘1–8) or reduced motion lands at once.
     public void Select(string tab, bool animate = false) {
         Tab = tab;
         ToolsHost.Children.Clear();

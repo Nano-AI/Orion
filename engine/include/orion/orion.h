@@ -272,6 +272,20 @@ typedef struct OrionAdjustments {
     float grain_amount;    /* 0..0.06                    */
     float grain_size;      /* 1.2..8, in frame pixels    */
 
+    /* Film emulation, in scene-linear light before grading.
+     * research/film-emulation.md. film_stock picks a stock (1..7, in the
+     * order of the shell's picker; 0 is none, which disables the node).
+     * film_amount mixes it with the unfilmed picture; film_halation
+     * multiplies the stock's own halation, the red glow round highlights.
+     * film_glow is a diffusion filter's warm bloom round bright areas and
+     * film_fog a veiling haze lit by the scene's own light; both act with or
+     * without a stock, and at 0 they are off. */
+    int   film_stock;      /* 0..7                       */
+    float film_amount;     /* 0..1                       */
+    float film_halation;   /* 0..3                       */
+    float film_glow;       /* 0..1                       */
+    float film_fog;        /* 0..1                       */
+
     /* The mask group: components folded left in listed order into one coverage,
      * and the local adjustment applied once through it — never twice because two
      * components overlap. research/masking.md §6.
@@ -799,6 +813,21 @@ OrionStatus orion_engine_info(const OrionEngine* engine, OrionRawInfo* out);
  * caller wants to filter it, not own a copy of it. */
 int32_t     orion_lens_name_count(void);
 const char* orion_lens_name_at(int32_t index);
+
+/* The film stocks OrionAdjustments.film_stock picks from, for the Film tab:
+ * film_stock is 1..orion_film_stock_count(), 0 none. The name is what the tab
+ * lists; the grain is the grain_amount and grain_size the tab sets with the
+ * stock, which the film step itself never touches. "" and ORION_ERR_BAD_ARG
+ * outside 1..count. */
+int32_t     orion_film_stock_count(void);
+const char* orion_film_stock_name(int32_t stock);
+/* The group the Film tab's menu lists the stock under ("Slide", "Cinema"…),
+ * by look rather than maker. "" outside 1..count. */
+const char* orion_film_stock_category(int32_t stock);
+OrionStatus orion_film_stock_grain(int32_t stock, float* amount, float* size);
+/* The film_glow and film_fog the Film tab sets with a stock, as it sets its
+ * grain. ORION_ERR_BAD_ARG outside 1..count or for a null out. */
+OrionStatus orion_film_stock_glow_fog(int32_t stock, float* glow, float* fog);
 
 /* Choose a lens profile by hand, from a name orion_lens_name_at returned.
  * Passing "" restores the match from the file's own EXIF, which may be nothing.

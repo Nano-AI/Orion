@@ -36,6 +36,8 @@ public sealed class Autosave {
     public string? LastFailure { get; private set; }
     public event Action? Changed;
     public bool IsDirty => _pending != null;
+    /// A photo's edits are being written: Begin without a Stop since.
+    public bool Active => _target != null;
 
     public static bool ToSidecar(string photo, JsonObject state) =>
         Sidecar.Merge(photo, s => s.Develop = DevelopJson.Encode(state));

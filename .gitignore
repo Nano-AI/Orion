@@ -127,3 +127,6 @@ web/**/*.dmg
 # before that still holds ~566 MB of bin/, obj/ and bin-native/ here, which
 # `git add -A` would otherwise stage.
 spikes/avalonia-shell/
+
+# orion-bench --film writes these; regenerate rather than commit 7 MB of JPEGs
+docs/film-demo/renders*/

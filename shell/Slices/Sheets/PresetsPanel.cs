@@ -31,18 +31,20 @@ static class PresetStore {
           "denoise_smoothness", "lens_distortion", "lens_vignette", "lens_ca_red", "lens_ca_blue"]),
         ("Effects", "clarity, dehaze, shadow lift, LUT strength",
          ["clarity", "texture", "dehaze", "fusion", "lut_strength", "grain_amount", "grain_size", "vignette_amount", "vignette_field_angle"]),
+        // Its own group, so a look that predates it, the built-ins among them, leaves the stock alone.
+        ("Film", "film stock, strength, halation, glow, fog", ["film_stock", "film_amount", "film_halation", "film_glow", "film_fog"]),
     ];
     const int CurveGroup = 3, Channels = 4;
 
     /// PresetGroup.defaultSelection: a look, without white balance or detail.
-    public static HashSet<int> DefaultSelection() => [1, 2, 3, 5];
+    public static HashSet<int> DefaultSelection() => [1, 2, 3, 5, 6];
 
     /// Where the user's presets live. The selftest points it at a scratch file.
     public static string File = AppFolder.File("presets-shell.json")
                                 ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Orion", "presets-shell.json");
 
     /// User presets first, then the built-ins: built at load, never written, so improving one reaches everybody.
-    public static List<Preset> All { get; } = [.. Load(), .. BuiltIns()];
+    public static List<Preset> All { get; } = [.. Load(File), .. BuiltIns()];
 
     /// Why the last save or delete did not reach the file, or null.
     public static string? LastFailure { get; private set; }
@@ -56,9 +58,10 @@ static class PresetStore {
         Preset Look(string name, params (string Field, float Value)[] look) {
             var state = Groups.SelectMany(g => g.Fields).ToDictionary(f => f, f => new float[Length(f)]);
             (string, float)[] orion = [("temperature_k", 5500), ("contrast", 1.45f), ("lut_strength", 1), ("grain_size", 1.5f),
-                                       ("vignette_field_angle", 45), ("sharpen_radius", 1)];
+                                       ("vignette_field_angle", 45), ("sharpen_radius", 1), ("film_amount", 1), ("film_halation", 1)];
             foreach (var (f, v) in orion.Concat(look)) state[f][0] = v;
-            return new(name, DefaultSelection(), state, Identity(), BuiltIn: true);
+            // Swift's selection, before film: a built-in look goes on top of a stock rather than taking it away.
+            return new(name, [1, 2, 3, 5], state, Identity(), BuiltIn: true);
         }
         return [
             Look("Punch", ("contrast", 1.62f), ("blacks", -0.18f), ("whites", 0.12f), ("vibrance", 0.30f), ("clarity", 0.25f)),
@@ -130,15 +133,19 @@ static class PresetStore {
     }
 
     /// PresetStore.decode: an element that cannot be read costs that preset, and no other.
-    static IEnumerable<Preset> Load() {
+    /// A field added since a preset was saved (film's five) reads as its default, as the
+    /// photo did before the field existed, so the update does not drop the photographer's presets.
+    internal static IEnumerable<Preset> Load(string file) {
         JsonElement rows;
-        try { rows = JsonDocument.Parse(System.IO.File.ReadAllText(File)).RootElement; }
+        try { rows = JsonDocument.Parse(System.IO.File.ReadAllText(file)).RootElement; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { yield break; }
         if (rows.ValueKind != JsonValueKind.Array) yield break;
         foreach (var row in rows.EnumerateArray()) {
             Preset? p = null;
             try {
                 var s = row.Deserialize<Saved>()!;
+                foreach (var f in Groups.SelectMany(g => g.Fields).Where(f => !s.State.ContainsKey(f)))
+                    s.State[f] = Enumerable.Range(0, Length(f)).Select(i => EngineModel.Reset(f, i)).ToArray();
                 bool whole = s.Groups.All(g => g >= 0 && g < Groups.Length) && s.Curves.Length == Channels
                              && Groups.SelectMany(g => g.Fields).All(f => s.State.TryGetValue(f, out var v) && v.Length == Length(f));
                 if (whole) p = new(s.Name, [.. s.Groups], s.State,
