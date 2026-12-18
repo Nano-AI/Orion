@@ -274,6 +274,23 @@ int shim_auto_enhance(Shim* s) {
            orion_engine_set_adjustments(s->engine, &s->adj) == ORION_OK;
 }
 
+// The white balance from the picture (orion_engine_white_balance_at), into the
+// block and pushed; the rest stays as sent.
+int shim_white_balance(Shim* s, float u, float v, float radius) {
+    shim_settle(s);
+    return orion_engine_white_balance_at(s->engine, u, v, radius, &s->adj) == ORION_OK &&
+           orion_engine_set_adjustments(s->engine, &s->adj) == ORION_OK;
+}
+
+// The camera's own temperature and tint, read only.
+int shim_as_shot(Shim* s, float* temperature_k, float* tint) {
+    OrionAdjustments camera{};
+    if (orion_engine_as_shot(s->engine, &camera) != ORION_OK) return 0;
+    *temperature_k = camera.temperature_k;
+    *tint = camera.tint;
+    return 1;
+}
+
 // The mask group, Engine.swift's cAdjustments + Engine+Brush.swift's
 // pushStrokes, in three calls: shim_mask_set each row's fields by C name
 // (no push), shim_mask_stroke each row's dabs, then shim_mask_commit.
@@ -365,15 +382,16 @@ int shim_render(Shim* s, int preview, double* gpu_ms) {
 // pixels: the canvas's view past fit (#22). 3 on success; 0 when the engine
 // says this edit needs the whole graph (BAD_ARG, orion.h), and the caller
 // renders that instead; -1 when the render failed (out of memory, a lost
-// device), which the whole graph, at 3.3 GB, would only fail harder.
-int shim_render_region(Shim* s, float x, float y, float w, float h, int out_w, int out_h, int interacting,
+// device), which the whole graph, at 3.3 GB, would only fail harder. `flags`:
+// orion.h's ORION_REGION_*.
+int shim_render_region(Shim* s, float x, float y, float w, float h, int out_w, int out_h, int flags,
                        double* gpu_ms) {
     if (out_w <= 0 || out_h <= 0) return 0;
     shim_settle(s);
     const bool overlay = s->overlay && s->adj.mask_count > 0;
     if (overlay) return 0;   // a mask is on: the region graph refuses those anyway
     const OrionStatus st = orion_engine_render_region(s->engine, x, y, w, h, unsigned(out_w), unsigned(out_h),
-                                                      interacting, gpu_ms);
+                                                      flags, gpu_ms);
     return st == ORION_OK ? 3 : st == ORION_ERR_BAD_ARG ? 0 : -1;
 }
 

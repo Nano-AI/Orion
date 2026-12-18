@@ -17,6 +17,7 @@
 #include "pipe/LocalLaplacian.h"
 #include "pipe/MaskGeometry.h"
 #include "pipe/ShaderParams.h"
+#include "pipe/StarletNoise.h"
 #include "pipe/Pipeline.h"
 #include "pipe/ToneCurve.h"
 #include "pipe/WhiteBalance.h"
@@ -24,6 +25,7 @@
 #include "raw/RawImage.h"
 
 #include <array>
+#include <optional>
 #include <utility>
 #include <memory>
 #include <string>
@@ -91,6 +93,10 @@ public:
     /// Swaps in a new image without touching the compiled graph.
     void reload(const raw::BayerImage& image);
     void reload(const raw::LinearImage& image);
+    /// Another window of the photograph this graph was built from, of the
+    /// same size and CFA phase (the region graph, #22): only the source
+    /// changes, so its metadata and every parameter block stay pushed.
+    void moveWindow(const std::uint16_t* samples, std::size_t bytesPerRow) { pipeline_.setSource(samples, bytesPerRow); }
 
     /// Pushes the current adjustments into the graph, dirtying only what they
     /// affect. Cheap — call it freely on every slider tick.
@@ -194,8 +200,17 @@ public:
     /// 24 Mpx and most photographs are never painted on.
     [[nodiscard]] std::size_t brushAccumBytes() const;
 
-    /// Renders every dirty node. Returns GPU-side milliseconds.
-    double render();
+    /// Renders every dirty node. Returns GPU-side milliseconds. `wait`:
+    /// Pipeline::render's, for the last pass.
+    double render(bool wait = true);
+
+    /// What a photo kept but not shown gives back (#318): the outputs, the
+    /// brush accumulator, its share of the grain plate and, given `source`,
+    /// the source texture. `source` is the samples last uploaded, kept on the
+    /// CPU in rows of `width()` texels; the next render uploads it again. Null
+    /// keeps the source on the device. The small tables, mattes, strokes and
+    /// LUT stay: nothing else holds them.
+    void releaseDevice(std::shared_ptr<const void> source) noexcept;
 
     /// What the out-of-memory message names (#406): the effect whose texture
     /// the device refused on the last render ("clarity", "texture", ...), else
@@ -222,6 +237,12 @@ public:
 
     /// The camera's own white balance, used as the starting point.
     [[nodiscard]] WhiteBalance asShotWhiteBalance() const noexcept { return asShot_; }
+
+    /// The white balance under which the last render's patch at frame point
+    /// (fx, fy), `radius` pixels either way, would be neutral; with a negative
+    /// radius, the whole frame's mean (grey world). Empty when the patch has no
+    /// pixel that is neither clipped nor black. DevelopNeutral.cpp.
+    [[nodiscard]] std::optional<WhiteBalance> neutralWhiteBalance(float fx, float fy, int radius) const;
 
     [[nodiscard]] const gpu::Texture& output() const { return pipeline_.output(); }
 
@@ -355,12 +376,9 @@ public:
     };
     [[nodiscard]] HighlightStages highlightStages() const;
 
-    /// ‖W_j‖₂ for j = 0..5: the four the chains shrink at full resolution
-    /// and Smoothness's two. For the test that recomputes them from the taps.
-    [[nodiscard]] static constexpr std::array<float, 6> starletScaleNorms() noexcept {
-        return {kDenoiseScaleNorm[0], kDenoiseScaleNorm[1], kDenoiseScaleNorm[2],
-                kDenoiseScaleNorm[3], kChromaScaleNorm[0], kChromaScaleNorm[1]};
-    }
+    /// The capture chain's noise at starlet scale j (0..5) under this white
+    /// balance: what its shrinks and Smoothness's threshold against.
+    [[nodiscard]] starlet::ScaleNoise captureScaleNoise(const Adjustments&, int j) const;
 
     [[nodiscard]] std::uint32_t width()  const noexcept { return width_; }
     [[nodiscard]] std::uint32_t height() const noexcept { return height_; }
@@ -472,9 +490,12 @@ private:
                           const std::array<float, 4>& camMul);
     void pushStaticLocalParams();
     void pushStaticMaskParams();
-    /// The grain plate. After `compile`, because it is an upload rather than a
-    /// declaration.
-    void uploadGrainPlate();
+    /// Binds the device's one grain plate (DevelopOutput.cpp), made on the first
+    /// graph that wants grain.
+    void attachGrainPlate();
+    /// Before a render: what `releaseDevice` gave back that the render reads.
+    void restoreDevice();
+    std::shared_ptr<const void> parkedSource_;
 
     // One per stage of `apply`, in the order `apply` calls them.
     void applyWhiteBalance(const Adjustments&, const ApplyContext&);
@@ -550,11 +571,6 @@ private:
     float whiteLevel_ = 0.0f;
     float blackLevel_[3]{};
     static constexpr int kDenoiseScales = 4;
-    /// ‖W_j‖₂ for the 5x5 starlet. Noise falls away fast at coarse scales,
-    /// which is why one threshold across all of them over-smooths the fine
-    /// scales and under-smooths the coarse. Both chains read it.
-    static constexpr float kDenoiseScaleNorm[kDenoiseScales] = {0.8907f, 0.2007f,
-                                                                0.0855f, 0.0412f};
     /// Scale j's place in a chain run fine to coarse (#406), for its block.
     static constexpr std::int32_t shrinkEnds(int j) noexcept {
         return (j == 0 ? params::kShrinkFirst : 0) |
@@ -576,22 +592,14 @@ private:
     /// The masked chain and Clarity's guard (research/high-iso.md §3) read it.
     [[nodiscard]] std::array<float, 2> workingLumaNoise(const Adjustments&) const;
     /// The same model in the capture chain's own luminance, camera RGB after
-    /// white balance: `{a, b}` for both of its shrink chains.
+    /// white balance, per pixel: `{a, b}` for non-local means.
     [[nodiscard]] std::array<float, 2> captureLumaNoise(const Adjustments&) const;
-    /// The same model for *chroma* at scales far coarser than the mosaic:
-    /// through the chroma split and the CFA's sampling density. Smoothness's
-    /// two shrinks read it. research/high-iso.md §1, and its deviation.
-    [[nodiscard]] std::array<float, 2> coarseChromaNoise(const Adjustments&) const;
     int nAtrousBlur_[kDenoiseScales]{-1, -1, -1, -1};
     int nAtrousShrink_[kDenoiseScales]{-1, -1, -1, -1};
 
     // ── Smoothness: chroma at j = 4, 5, quarter resolution (high-iso.md §1) ─
     static constexpr int kChromaScales = 2;
     static constexpr std::uint32_t kChromaScale = 4;
-    /// ‖W_4‖₂, ‖W_5‖₂ of the same starlet, continuing kDenoiseScaleNorm.
-    /// ⚠ 0.0204, not detail.md's 0.0202: `testDenoiseSmoothnessGpu` computes
-    /// all six from the B3 taps and asserts them to three figures.
-    static constexpr float kChromaScaleNorm[kChromaScales] = {0.0204f, 0.0102f};
     int nChromaDown_ = -1;
     int nChromaBlur_[kChromaScales]{-1, -1};
     int nChromaShrink_[kChromaScales]{-1, -1};
@@ -863,7 +871,7 @@ private:
     /// pipeline says actually ran.
     void commitBrushAccum();
     /// One render, with the two above wrapped around it.
-    double renderOnce();
+    double renderOnce(bool wait = true);
     bool         primed_ = false;
     WhiteBalance         asShot_{};
     std::array<float, 3> asShotMul_{1.0f, 1.0f, 1.0f};

@@ -40,10 +40,10 @@ public static unsafe partial class Native {
     public static partial int shim_render(nint shim, int preview, out double gpuMs);
 
     /// 3 = only part of the picture rendered, at screen size (#22); 0 = this
-    /// edit needs the whole graph, or failed: render that instead.
+    /// edit needs the whole graph, or failed: render that instead. `flags`: orion.h's ORION_REGION_*.
     [LibraryImport(Lib)]
     public static partial int shim_render_region(nint shim, float x, float y, float w, float h,
-                                                 int outW, int outH, int interacting, out double gpuMs);
+                                                 int outW, int outH, int flags, out double gpuMs);
 
     [LibraryImport(Lib)]
     public static partial int shim_read(nint shim, int which, byte* dst, int capacity, out int w, out int h);
@@ -94,12 +94,23 @@ public static unsafe partial class Native {
     [LibraryImport(Lib)]
     public static partial int orion_engine_image_size(nint engine, out uint width, out uint height);
 
+    [LibraryImport(Lib)]
+    public static partial int orion_engine_region_busy(nint engine, out int busy);
+
     /// The preview graph's picture region; nonzero status when there is no preview graph.
     [LibraryImport(Lib)]
     public static partial int orion_engine_preview_size(nint engine, out uint width, out uint height);
 
     [LibraryImport(Lib)]
     public static partial int orion_engine_release_render_memory(nint engine);
+
+    /// OrionLensProfile, 204 bytes: int32 found, int32 approximate, char lens[128], char maker[64], int32 source.
+    [LibraryImport(Lib)]
+    public static partial int orion_engine_lens_profile(nint engine, [Out] byte[] profile);
+
+    /// An idle canvas's spare back to the driver; `full` nonzero, the full graph's outputs too.
+    [LibraryImport(Lib)]
+    public static partial int orion_engine_trim(nint engine, int full);
 
     /// GPU memory the process's device holds; 0 on Metal, where the footprint counts it.
     [LibraryImport(Lib)]
@@ -114,6 +125,16 @@ public static unsafe partial class Native {
 
     [LibraryImport(Lib)]
     public static partial int shim_auto_enhance(nint shim);
+
+    /// The white balance under which the patch at (u, v) is neutral, written and pushed.
+    [LibraryImport(Lib)]
+    public static partial int shim_white_balance(nint shim, float u, float v, float radius);
+
+    [LibraryImport(Lib)]
+    public static partial int shim_as_shot(nint shim, out float temperatureK, out float tint);
+
+    [LibraryImport(Lib)]
+    public static partial int orion_white_balance_preset(int index, byte* name, int capacity, out float temperatureK, out float tint);
 
     /// How many OrionMaskComponent fields shim_mask_set knows by name.
     [LibraryImport(Lib)]

@@ -13,7 +13,21 @@ namespace orion::pipe {
 Pipeline::Pipeline(gpu::Device& device, std::string shaderDir)
     : device_(device), shaderDir_(std::move(shaderDir)), pool_(device) {}
 
-Pipeline::~Pipeline() = default;
+Pipeline::~Pipeline() {
+    try { finishPending(); } catch (...) {}   // a lost device: nothing left to wait for
+}
+
+bool Pipeline::busy() {
+    if (!pending_ || !pending_->finished(false)) return pending_ != nullptr;
+    pending_.reset();
+    return false;
+}
+
+void Pipeline::finishPending() {
+    if (!pending_) return;
+    const auto done = std::move(pending_);
+    done->finished(true);
+}
 
 int Pipeline::add(Node node) {
     if (compiled_) throw std::runtime_error("cannot add nodes after compile()");
@@ -76,6 +90,7 @@ void Pipeline::compile(std::uint32_t width, std::uint32_t height) {
     for (const auto& spec : auxSpecs_) {
         aux_.push_back(gpu::Texture::create(device_, spec.width, spec.height, spec.format));
     }
+    auxShared_.assign(aux_.size(), false);
 
     libraries_.clear();
     kernels_.clear();
@@ -266,6 +281,7 @@ void Pipeline::updateAux(int auxId, const void* data, std::size_t bytesPerRow) {
     if (auxId < 0 || auxId >= static_cast<int>(aux_.size())) {
         throw std::runtime_error("updateAux: bad aux id");
     }
+    finishPending();
     aux_[auxId]->upload(data, bytesPerRow);
 
     for (int id : order_) {
@@ -280,10 +296,30 @@ void Pipeline::resizeAux(int auxId, std::uint32_t width, std::uint32_t height) {
     }
     auto& spec = auxSpecs_[static_cast<std::size_t>(auxId)];
     if (spec.width == width && spec.height == height) return;
+    finishPending();
     spec.width  = width;
     spec.height = height;
     aux_[static_cast<std::size_t>(auxId)] =
         gpu::Texture::create(device_, width, height, spec.format);
+    auxShared_[static_cast<std::size_t>(auxId)] = false;
+}
+
+void Pipeline::shareAux(int auxId, std::shared_ptr<gpu::Texture> texture) {
+    if (auxId < 0 || auxId >= static_cast<int>(aux_.size())) {
+        throw std::runtime_error("shareAux: bad aux id");
+    }
+    const auto i = static_cast<std::size_t>(auxId);
+    if (texture == aux_[i]) return;
+    finishPending();
+    auxShared_[i] = texture != nullptr;
+    if (!texture) texture = gpu::Texture::create(device_, 1, 1, auxSpecs_[i].format);
+    auxSpecs_[i].width  = texture->width();
+    auxSpecs_[i].height = texture->height();
+    aux_[i] = std::move(texture);
+    for (int id : order_) {
+        const auto& a = nodes_[static_cast<std::size_t>(id)].aux;
+        if (std::find(a.begin(), a.end(), auxId) != a.end()) markDownstreamDirty(id);
+    }
 }
 
 std::uint32_t Pipeline::auxWidth(int auxId) const {
@@ -303,6 +339,8 @@ bool Pipeline::nodeDirty(int nodeId) const {
 
 void Pipeline::setSource(const void* samples, std::size_t bytesPerRow) {
     if (!compiled_) throw std::runtime_error("setSource before compile()");
+    finishPending();
+    if (!source_) source_ = gpu::Texture::create(device_, width_, height_, sourceFormat_, /*linear=*/true);
     source_->upload(samples, bytesPerRow);
     std::fill(dirty_.begin(), dirty_.end(), true);
 }
@@ -377,6 +415,8 @@ void Pipeline::ensure(int id) {
 void Pipeline::computeOne(int id) {
     const std::size_t idx = static_cast<std::size_t>(id);
     const Node& node = nodes_[idx];
+    // Before the output is acquired, so a refusal holds nothing.
+    kernels_[idx]->checkParams(node.params.size(), node.name);
 
     // Whatever this node held will never be read again: every consumer of a
     // node about to change is dirty too (`markDownstreamDirty`), so nothing
@@ -413,11 +453,14 @@ void Pipeline::computeOne(int id) {
         // Profiling, or a recovery dispatch outside a batched render: its own
         // command buffer, so its GPU time is attributable to this node alone.
         gpu::CommandBuffer one(device_);
+        if (profiling_) one.timeOnGpu();
         one.dispatch(*kernels_[idx], textures,
                      node.params.empty() ? nullptr : node.params.data(),
                      node.params.size(), w, h);
         one.commitAndWait();
         lastRun_[idx].ms = one.gpuMilliseconds();
+        lastRun_[idx].wallMs = one.wallMilliseconds();
+        lastRun_[idx].gpuClock = one.gpuClocked();
     }
 
     releaseIfDone(id);
@@ -491,6 +534,7 @@ void Pipeline::setCostWeight(int nodeId, float weight) {
 }
 
 void Pipeline::releaseOutputs() noexcept {
+    try { finishPending(); } catch (...) {}   // failed work holds nothing worth keeping
     for (std::size_t i = 0; i < ownedOutputs_.size(); ++i) {
         outputs_[i] = nullptr;
         pool_.release(std::move(ownedOutputs_[i]));
@@ -498,6 +542,20 @@ void Pipeline::releaseOutputs() noexcept {
     pool_.shrink();
     std::fill(dirty_.begin(), dirty_.end(), true);
     // A first render again, so it frees at last readers as a first render does.
+    std::fill(everFreed_.begin(), everFreed_.end(), false);
+}
+
+void Pipeline::releaseCache() noexcept {
+    try { finishPending(); } catch (...) {}   // failed work holds nothing worth keeping
+    for (std::size_t i = 0; i < ownedOutputs_.size(); ++i) {
+        if (isPinnedOrTerminal(int(i))) continue;
+        outputs_[i] = nullptr;
+        pool_.release(std::move(ownedOutputs_[i]));
+    }
+    pool_.shrink();
+    // ⚠ Dirty, though nothing changed: a clean output rebuilt by `ensure` would
+    // rerun the brush kernel on its accumulator unasked (`nodeDirty`'s note).
+    std::fill(dirty_.begin(), dirty_.end(), true);
     std::fill(everFreed_.begin(), everFreed_.end(), false);
 }
 
@@ -557,8 +615,9 @@ void Pipeline::runDirty() {
     }
 }
 
-double Pipeline::render() {
+double Pipeline::render(bool wait) {
     if (!compiled_) throw std::runtime_error("render before compile()");
+    finishPending();
 
     // Indexed by node id, not pushed in topological order — nothing reads
     // `lastRun()` by position, only by name or by counting `executed`, and
@@ -580,18 +639,21 @@ double Pipeline::render() {
     try {
         runDirty();
         total = submittedMs_;
-        if (batch_) {
-            batch_->commitAndWait();
-            total += batch_->gpuMilliseconds();
+        const bool ran = std::any_of(lastRun_.begin(), lastRun_.end(), [](const NodeTiming& t) { return t.executed; });
+        if (batch_ && ran && !wait) {
+            batch_->commitTracked();
+            pending_ = std::move(batch_);
+        } else if (batch_) {
+            batch_->commitAndWait();   // empty, it still ends Metal's encoder
+            if (ran) total += batch_->gpuMilliseconds();
         }
     } catch (...) {
         batch_.reset();
         throw;
     }
-    if (batch_) {
-        batch_.reset();
-    } else {
-        // Profiling: every dispatch above already timed itself.
+    batch_.reset();
+    if (profiling_) {
+        // Every dispatch above already timed itself.
         for (const auto& t : lastRun_) total += t.ms;
     }
     std::fill(dirty_.begin(), dirty_.end(), false);
@@ -674,7 +736,9 @@ std::size_t Pipeline::allocatedBytes() const noexcept {
 
 std::size_t Pipeline::auxBytes() const noexcept {
     std::size_t total = 0;
-    for (const auto& t : aux_) { if (t) total += t->sizeBytes(); }
+    for (std::size_t i = 0; i < aux_.size(); ++i) {
+        if (aux_[i] && !auxShared_[i]) total += aux_[i]->sizeBytes();
+    }
     return total;
 }
 

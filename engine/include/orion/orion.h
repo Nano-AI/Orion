@@ -214,18 +214,15 @@ typedef struct OrionAdjustments {
      * that multiply zero, and it never switches the grading node on. */
     float grade_balance;
 
-    /* The CREATIVE vignette -- research/vignette.md, decision #103.
-     *
+    /* The CREATIVE vignette: research/vignette.md, decision #103.
      * Not lens_vignette above. That one divides out a falloff a lens measured;
      * this one puts one in on purpose, after the grade, centred on the CROP
      * rather than on the frame. A photograph can carry both and they never read
      * each other.
-     *
      * vignette_amount is the exposure change at the corner of the composition
      * in STOPS -- negative darkens, which is the usual direction. Zero is not
      * merely a silent vignette: it skips the falloff and, with the grading
      * wheels centred, disables the node.
-     *
      * vignette_field_angle is the half-diagonal field angle in DEGREES of the
      * lens whose natural cos^4 falloff is being imitated -- wide reaches well
      * into the frame, narrow stays in the extreme corners. */
@@ -351,6 +348,11 @@ typedef struct OrionAdjustments {
     float sat_shift[8];
     float lum_shift[8];
 
+    /* Black and white: nonzero renders gray, the luminance times a gain each
+     * hue band's bw_mix (-1..1, the mixer's bands) sets. research/bw-mix.md. */
+    int   black_white;
+    float bw_mix[8];
+
     /* Tone curve, after the display transform. Master applies to all three
      * channels, then each channel's own curve applies on top. */
     OrionCurveChannel curve_master;
@@ -370,122 +372,7 @@ typedef struct OrionAdjustments {
 /* Opens a raw file and builds the develop pipeline for it. */
 OrionStatus orion_engine_open_raw(OrionEngine* engine, const char* path);
 
-/* Replaces one component's brush stroke. `xy` is `count` interleaved x, y
- * pairs in normalized coordinates of the displayed picture — the same space the
- * gradient masks are placed in, so the engine puts them where develop:linear
- * can use them and the caller never sees that transform.
- *
- * `component` indexes mask_components; out of range is ORION_ERR_BAD_ARG rather
- * than a clamp, because paint landing in the wrong component is worse than
- * nothing happening. The points are copied, so the caller's buffer need not
- * outlive the call. Passing NULL or count <= 0 clears the stroke.
- *
- * This does not itself dirty anything: bump that component's brush_revision and
- * push the adjustments, which is what makes the change visible. Two calls are
- * deliberate — a drag sets the stroke once per frame and the revision is what
- * the engine compares, so the stroke never has to be walked to decide whether
- * it moved. */
-/// `erase` is one value per dab: nonzero takes coverage away instead of laying
-/// it down, so one component can be painted into and rubbed back out. Null
-/// means the whole stroke paints.
-OrionStatus orion_engine_set_brush_stroke(OrionEngine* engine, int component,
-                                          const float* xy, const float* erase,
-                                          int count);
-
-/* Uploads a raster matte for one component — kind 4, research/masking.md §5.
- *
- * `alpha` is row-major, top-left origin, `width * height` floats in 0..1.
- *
- * ⚠ It must be in FRAME coordinates: the whole uncropped, unturned sensor
- * frame, which is the space masks are applied in. A producer working from the
- * displayed picture has to undo the crop, the straighten and the quarter turns
- * itself. The kernel does no correction, deliberately — that is what lets a
- * matte survive a crop and a rotation the way a gradient does.
- *
- * Larger than orion_engine_max_matte_size on either axis is ORION_ERR_BAD_ARG
- * rather than a silent downscale. Pass NULL to clear.
- *
- * Like the brush stroke, this does not itself dirty anything: set the
- * component's kind to 4 and push the adjustments. */
-OrionStatus orion_engine_set_mask_matte(OrionEngine* engine, int component,
-                                        const float* alpha, int width, int height);
-
-/* Total clockwise quarter turns currently applied — the camera's own EXIF
- * orientation plus the user's rotation.
- *
- * A matte producer needs this: kind 4 wants frame coordinates, and a render it
- * reads back has been through the orientation node. research/masking.md §5. */
-OrionStatus orion_engine_quarter_turns(const OrionEngine* engine, int* out_turns);
-
-/* Carries a point on the displayed picture into the frame the mask and spot
- * kernels work in, using the geometry currently set.
- *
- * The same transform mask centers go through. Exposed because a *spot* has to
- * be converted once when it is placed rather than on every render: dust sits on
- * the sensor, so a spot must follow the subject through a later crop or turn,
- * which is the opposite of what a mask does. research/spot-removal.md §4. */
-/// The inverse of `orion_engine_to_frame`: a point in frame coordinates, as a
-/// point on the displayed picture. Spots are stored in frame coordinates, so
-/// this is what draws one.
-OrionStatus orion_engine_from_frame(const OrionEngine* engine,
-                                    float x, float y, float* out_x, float* out_y);
-
-OrionStatus orion_engine_to_frame(const OrionEngine* engine,
-                                  float x, float y, float* out_x, float* out_y);
-
-/* The whole frame <-> display map under the geometry currently set: two
- * projective 3x3 matrices, row-major, in normalized coordinates, one each
- * way. The same map the two point calls above walk, exposed whole so the
- * mask overlay can carry a 128-point outline across without 128 calls. */
-OrionStatus orion_engine_display_map(const OrionEngine* engine,
-                                     float* out_to_display9,
-                                     float* out_to_frame9);
-
-/* The largest matte this image will accept, in pixels. */
-OrionStatus orion_engine_max_matte_size(const OrionEngine* engine,
-                                        unsigned* out_w, unsigned* out_h);
-
-/* The geometry a legacy sidecar's display-space mask numbers were relative to:
- * the crop, the user's rotation, the straighten and the perspective sliders,
- * exactly as that sidecar persisted them. The EXIF turn is the engine's own
- * and is not in here. */
-typedef struct OrionMaskLegacyGeometry {
-    float crop_x, crop_y, crop_w, crop_h;
-    int   rotate_quarters;
-    float straighten_deg;
-    float perspective_vertical;
-    float perspective_horizontal;
-    float perspective_aspect;
-} OrionMaskLegacyGeometry;
-
-/* One mask component's spatial numbers. Which fields matter follows the kind:
- * center and angle always, length for a linear gradient, the radii for a
- * radial one, brush_radius for a brush. */
-typedef struct OrionMaskShape {
-    float center_x, center_y;
-    float angle;
-    float length;
-    float radius_x, radius_y;
-    float brush_radius;
-} OrionMaskShape;
-
-/* Converts one legacy component's geometry from display space — normalized
- * against the crop it was saved under — into frame coordinates, the space
- * masks are stored and evaluated in now.
- *
- * The migration call: a sidecar written before frame-space masks holds
- * display-space numbers alongside the geometry they were relative to, so the
- * conversion is deterministic. `shape` converts in place. `dab_xy` is
- * `dab_count` interleaved brush-dab centers, converted in place; NULL with a
- * zero count is an empty stroke.
- *
- * The centre and angle are exact; a radial's semi-axes and a linear's length
- * are exact under crops and quarter turns and first order under a straighten
- * or a keystone — the same numbers every render produced before decision
- * #137, so nothing converted renders worse than it always had. */
-OrionStatus orion_engine_mask_place_to_frame(
-    const OrionEngine* engine, const OrionMaskLegacyGeometry* geometry,
-    int kind, OrionMaskShape* shape, float* dab_xy, int dab_count);
+#include "orion_mask.h"
 
 /* The camera's own white balance, so the UI can open on "as shot". Only the
  * temperature and tint fields are filled; the rest are zeroed. */
@@ -518,19 +405,27 @@ OrionStatus orion_engine_preview_size(const OrionEngine* engine,
  * result is never softer than the screen. Canvas only, like the preview.
  *
  * ORION_ERR_BAD_ARG is this call's "render the whole graph instead", as it is
- * the preview's "no preview graph": returned when this edit uses something the
- * region graph cannot render exactly (masks, spots, grain, the creative
- * vignette, dehaze, clarity, fusion, highlight recovery, highlights/shadows,
- * the crop tool's canvas) or the photo is not a mosaic.
- * Nonzero `interacting` (a drag) also refuses a denoised edit zoomed out past
- * 100%, which renders at step 1 and would cost more than the preview: render
- * the preview for the drag, and the region again when it ends. INTERNAL (out
- * of memory, a lost device) is a failure: the whole graph needs more memory
- * than the region, so do not answer it with that. */
+ * the preview's "no preview graph": this edit uses something the region graph
+ * cannot render exactly (masks, spots, grain, the creative vignette, dehaze,
+ * clarity, fusion, highlight recovery, highlights/shadows, the crop tool's
+ * canvas) or the photo is not a mosaic. ORION_REGION_INTERACTING in `flags` (a
+ * drag) also refuses a denoised edit zoomed out past 100%, which renders at
+ * step 1 and would cost more than the preview: render the preview for the
+ * drag, and the region again when it ends. INTERNAL (out of memory, a lost
+ * device) is a failure: the whole graph needs more memory than the region, so
+ * do not answer it with that. ORION_REGION_NO_WAIT submits the render and
+ * returns with *out_ms 0: a read or a display copy of it after this queues
+ * behind it, and orion_engine_region_busy says when the GPU is done. */
+#define ORION_REGION_INTERACTING 1
+#define ORION_REGION_NO_WAIT     2
 OrionStatus orion_engine_render_region(OrionEngine* engine, float x, float y,
                                        float w, float h, unsigned out_w,
-                                       unsigned out_h, int interacting,
+                                       unsigned out_h, int flags,
                                        double* out_ms);
+
+/* *out_busy 1 while a NO_WAIT region is still on the GPU, 0 once it is done
+ * or there is none; INTERNAL when it failed there. Never waits. */
+OrionStatus orion_engine_region_busy(OrionEngine* engine, int* out_busy);
 
 /* The region graph's output texture (id<MTLTexture>) and the part of it that
  * holds the last region: top-left out_w x out_h, as asked, capped at the
@@ -542,11 +437,14 @@ OrionStatus orion_engine_region_size(const OrionEngine* engine,
 /* Renders dirty nodes. *out_ms receives GPU-side milliseconds (may be NULL). */
 OrionStatus orion_engine_render(OrionEngine* engine, double* out_ms);
 
-/* Gives both graphs' render textures back to the system and keeps the decoded
- * photo, its adjustments, strokes, mattes and LUT: for a photo a browser keeps
- * open but is not showing (decision #318). The output and preview textures are
- * NULL until the next render, which rebuilds them. Safe with nothing open. */
+/* Gives back every graph's device memory, sources too, and keeps the decoded photo,
+ * its adjustments, strokes, mattes and LUT on the CPU: a photo a browser keeps but
+ * is not showing (#318). Textures are NULL until the next render rebuilds them. */
 OrionStatus orion_engine_release_render_memory(OrionEngine* engine);
+
+/* An idle canvas's spare back: pooled textures, the full graph's cache when memory
+ * is short (never the picture), and with `full` nonzero all its outputs, as past fit. */
+OrionStatus orion_engine_trim(OrionEngine* engine, int full);
 
 /* Bytes of GPU memory the engine's device holds from the driver, every engine
  * in the process together (they share one device). What a process footprint
@@ -583,6 +481,22 @@ OrionStatus orion_engine_image_size(const OrionEngine* engine,
  *
  * Renders several times: this is a one-click action, not a slider. */
 OrionStatus orion_engine_auto_enhance(OrionEngine* engine, OrionAdjustments* adj);
+
+/* White balance from the picture: writes temperature_k and tint into `adj`
+ * so the patch around (u, v) on the displayed picture renders neutral, the
+ * eyedropper; `radius` is the patch's half-width as a fraction of the frame's
+ * width. A negative radius balances the whole frame to grey on average, Auto
+ * (grey world). Renders the preview several times; the rest of `adj` stays as
+ * sent and nothing is pushed. ORION_ERR_BAD_ARG, `adj` untouched, when the
+ * patch is clipped or black. research/white-balance.md. */
+OrionStatus orion_engine_white_balance_at(OrionEngine* engine, float u, float v, float radius,
+                                          OrionAdjustments* adj);
+
+/* Lightroom's fixed white balance presets, in its order: Daylight, Cloudy,
+ * Shade, Tungsten, Fluorescent, Flash. `name` takes up to `capacity` bytes,
+ * NUL-terminated. ORION_ERR_BAD_ARG past the last. */
+OrionStatus orion_white_balance_preset(int index, char* name, int capacity,
+                                       float* out_temperature_k, float* out_tint);
 
 OrionStatus orion_engine_load_lut(OrionEngine* engine, const char* path);
 
@@ -802,87 +716,7 @@ typedef struct OrionExportOptions {
     float    watermark_rgb[3];
 } OrionExportOptions;
 
-/* ── HDR merge ─────────────────────────────────────────────────────────────
- *
- * Merges two or more bracketed raw files into one floating-point linear DNG
- * written to output_path (which must not already exist — the caller picks
- * collision-free names). paths[reference_index] sets the framing. Blocking:
- * call from a worker thread; poll progress and request cancellation from
- * any other thread. Cancellation surfaces as ORION_ERR_INTERNAL with
- * "merge cancelled" in orion_last_error, and never leaves a partial file. */
-OrionStatus orion_engine_hdr_merge(OrionEngine* engine,
-                                   const char* const* paths, int32_t count,
-                                   int32_t reference_index,
-                                   const char* output_path);
-
-/* 0..1, monotone within one merge. Safe from any thread. */
-OrionStatus orion_engine_hdr_merge_progress(OrionEngine* engine, float* out);
-
-/* Makes the running merge fail at its next stage boundary. Safe from any
- * thread; a no-op when nothing is running. */
-OrionStatus orion_engine_hdr_merge_cancel(OrionEngine* engine);
-
-/* ── Stacking ──────────────────────────────────────────────────────────────
- *
- * Stacks two or more frames of one scene into a linear DNG at output_path
- * (must not exist). paths[reference_index] sets the framing.
- * mode: 0 noise (homography alignment, as HDR merge), 1 stars (sky-only,
- *       triangle matching), 2 landscape (sky on stars, ground unaligned,
- *       blended over sky_matte).
- * rejection: -1 auto, 0 none, 1 percentile, 2 sigma, 3 winsorized, 4 linear fit.
- * weight_by_noise: nonzero weights each frame by its inverse noise variance.
- * darks/flats: optional calibration frames (NULL/0 for none), the same size,
- *            camera and kind (mosaic raw or linear DNG) as the frames, else a
- *            refusal. The master dark is their per-sample median, subtracted;
- *            the master flat is the flats' median minus the master dark,
- *            normalized to mean 1 per CFA channel (per RGB channel
- *            for a linear DNG), divided; a clipped sample stays clipped. A raw is
- *            calibrated on its mosaic, before demosaic (research/stacking.md §7).
- * sky_matte: landscape only, matte_width*matte_height floats 0..1, 1 = sky,
- *            UPRIGHT (as displayed); the engine undoes the reference's EXIF
- *            turn. Required for mode 2; ignored in modes 0 and 1, though a
- *            non-NULL matte's dimensions are still validated.
- * Frames of different sizes or cameras are refused before any decode.
- * Without force, so is a stack whose orion_stack_estimate exceeds
- * orion_available_memory: ORION_ERR_MEMORY, with a sentence in
- * orion_last_error. force != 0 runs it anyway.
- * A frame that does not register is left out; fewer than two left is an
- * error. Blocking; progress and cancel from any thread, as
- * orion_engine_hdr_merge ("stack cancelled", never a partial file). */
-OrionStatus orion_engine_stack(OrionEngine* engine, const char* const* paths, int32_t count,
-                               int32_t reference_index, int32_t mode, int32_t rejection,
-                               int32_t weight_by_noise,
-                               const char* const* darks, int32_t dark_count,
-                               const char* const* flats, int32_t flat_count,
-                               const float* sky_matte, int32_t matte_width, int32_t matte_height,
-                               const char* output_path, int32_t force);
-
-/* The stack's estimated peak memory in bytes, from the first frame's metadata
- * alone (no decode, no engine): width x height x (max(12 x count, 4 x
- * max(dark_count, flat_count)) + 94), measured (research/UNSOURCED.md §32).
- * ORION_ERR_INTERNAL when the first frame will not read. */
-OrionStatus orion_stack_estimate(const char* const* paths, int32_t count, int32_t dark_count, int32_t flat_count,
-                                 uint64_t* out_bytes);
-
-/* This machine's memory available now, in bytes (0 when the OS will not
- * say). macOS: free + inactive + purgeable pages; Windows: ullAvailPhys;
- * Linux: MemAvailable. */
-OrionStatus orion_available_memory(uint64_t* out_bytes);
-
-/* Test seam: non-zero makes orion_available_memory, and the stack's own
- * check, answer this instead of the OS; 0 restores the OS. */
-OrionStatus orion_available_memory_override(uint64_t bytes);
-
-/* 0..1, monotone within one stack. Safe from any thread. */
-OrionStatus orion_engine_stack_progress(OrionEngine* engine, float* out);
-
-/* Frames the last stack left out because they did not register. Safe from
- * any thread. */
-OrionStatus orion_engine_stack_skipped(OrionEngine* engine, int32_t* out);
-
-/* Makes the running stack fail at its next stage boundary. Safe from any
- * thread; a no-op when nothing is running. */
-OrionStatus orion_engine_stack_cancel(OrionEngine* engine);
+#include "orion_merge.h"
 
 OrionStatus orion_engine_export(OrionEngine* engine, const char* path,
                                 const OrionExportOptions* options);

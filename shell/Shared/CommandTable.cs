@@ -52,6 +52,15 @@ static class CommandTable {
               () => { if (Comparing) SideBySide.Fit(); else CanvasState.Viewport.Reset(); }),
         Built("actual-size", "Actual size", "Cmd+D9, D9", "Viewport.swift", () => Loaded && Develop,
               () => { if (Comparing) SideBySide.ActualSize(); else CanvasState.Viewport.ToggleFitAndActual(); }),
+        // Lightroom's clipping warning (ClippingOverlay.cs): J for both ends, the histogram's flags for one each.
+        Built("show-clipping", "Show clipping", "J", "ClippingOverlay.cs", () => Loaded && Develop, Clipping.Toggle),
+        Built("show-shadow-clipping", "Show shadow clipping", null, "ClippingOverlay.cs", () => Loaded && Develop, () => Clipping.Shadows ^= true),
+        Built("show-highlight-clipping", "Show highlight clipping", null, "ClippingOverlay.cs", () => Loaded && Develop, () => Clipping.Highlights ^= true),
+        // Lightroom's zoom presets, about the pointer when it is over the canvas, else the centre.
+        .. Viewport.Ratios.Select(r => Built($"zoom-{Ratio(r).Replace(':', '-')}", $"Zoom {Ratio(r)}", null, "CanvasState.cs",
+                                              () => Loaded && Develop && !Comparing, () => CanvasState.Viewport.ZoomTo(r, ZoomAnchor))),
+        Built("zoom-in", "Zoom in", "Cmd+OemPlus", "CanvasState.cs", () => Loaded && Develop && !Comparing, () => CanvasState.Viewport.StepZoom(1, ZoomAnchor)),
+        Built("zoom-out", "Zoom out", "Cmd+OemMinus", "CanvasState.cs", () => Loaded && Develop && !Comparing, () => CanvasState.Viewport.StepZoom(-1, ZoomAnchor)),
 
         // File
         Built("open-photo", "Open photo…", null, "OrionApp+Files.swift", () => true, LibraryFiles.OpenPhoto),
@@ -73,22 +82,31 @@ static class CommandTable {
         Built("undo", "Undo", "Cmd+Z", "EditHistory.swift", () => ChromeStubs.CanUndo && Develop && !Locked, EditHistory.Undo),
         Built("redo", "Redo", "Cmd+Shift+Z", "EditHistory.swift", () => ChromeStubs.CanRedo && Develop && !Locked, EditHistory.Redo),
         Built("reset-adjustments", "Reset adjustments", "Cmd+R", "Engine+Document.swift", () => Editable, EditHistory.ResetEdits),
+        // Lightroom's keys. Copy and paste act on the open photo, which in the Library is not the gallery's focus: Develop only.
+        Built("copy-settings", "Copy settings", "Cmd+Shift+C", "SyncSettings.cs", () => Develop && CopiedSettings.CanCopy, CopiedSettings.Copy),
+        Built("paste-settings", "Paste settings", "Cmd+Shift+V", "SyncSettings.cs", () => Editable && CopiedSettings.CanPaste, CopiedSettings.Paste),
+        Built("sync-settings", "Sync settings to every photo in view…", null, "SyncSettings.cs", () => CopiedSettings.CanSync, CopiedSettings.Sync),
         Built("rotate-left", "Rotate left", "OemOpenBrackets", "Engine+Geometry.swift", () => Editable, () => Bracket(-1)),
         Built("rotate-right", "Rotate right", "OemCloseBrackets", "Engine+Geometry.swift", () => Editable, () => Bracket(1)),
+        // Lightroom's white balance selector (W) and menu, one command a row but Custom.
+        Built("white-balance-selector", "White balance selector", "W", "WhiteBalance.cs", () => Editable, WhiteBalanceSelector),
+        .. WhiteBalanceTools.Choices.SkipLast(1).Select((c, i) =>
+            Built("white-balance-" + c.ToLowerInvariant().Replace(' ', '-'), $"{c} white balance", null, "WhiteBalance.cs",
+                  () => Editable, () => WhiteBalanceTools.Choose(i))),
 
         // Photo
         // Over the selection when the focus is part of one (cullScope), so the keys and the strip's menu agree.
         Built("reject", "Reject", "R", "Library.swift", () => Focused != null,
               () => LibraryModel.Shared.SetRejected(Scope, !Focused!.Rejected)),
+        // Lightroom's flags: P picks, X rejects, U clears either. R stays the reject toggle.
+        Built("pick", "Pick", "P", "LibraryModel.cs", () => Focused != null, () => LibraryModel.Shared.SetFlag(Scope, LibraryModel.Flag.Picked)),
+        Built("flag-reject", "Flag as rejected", "X", "LibraryModel.cs", () => Focused != null, () => LibraryModel.Shared.SetFlag(Scope, LibraryModel.Flag.Rejected)),
+        Built("unflag", "Unflag", "U", "LibraryModel.cs", () => Focused != null, () => LibraryModel.Shared.SetFlag(Scope, LibraryModel.Flag.None)),
         .. Enumerable.Range(0, 6).Select(n => Built($"rate-{n}", n == 0 ? "No rating" : $"{n} star{(n == 1 ? "" : "s")}",
                                                     n == 0 ? "OemTilde" : $"D{n}", "Library.swift",
                                                     () => Focused != null, () => LibraryModel.Shared.SetRating(Scope, n))),
-        // In the gallery a step moves the focus ring, never the canvas: two hundred
-        // frames must not be two hundred decodes (cullActions.step).
-        Built("next-photo", "Next photo", "Cmd+Right, Right", "Library.swift", () => E.Photos.Count > 0,
-              () => { if (GalleryMode.On) GalleryMode.Move(GalleryMode.Direction.Right); else if (Comparing) SideBySide.Step(1); else E.Next(); }),
-        Built("previous-photo", "Previous photo", "Cmd+Left, Left", "Library.swift", () => E.Photos.Count > 0,
-              () => { if (GalleryMode.On) GalleryMode.Move(GalleryMode.Direction.Left); else if (Comparing) SideBySide.Step(-1); else E.Previous(); }),
+        Built("next-photo", "Next photo", "Cmd+Right, Right", "Library.swift", () => E.Photos.Count > 0, () => Step(1)),
+        Built("previous-photo", "Previous photo", "Cmd+Left, Left", "Library.swift", () => E.Photos.Count > 0, () => Step(-1)),
         Built("select-all", "Select all photos", "Cmd+A", "PhotoSelection.swift", () => Focused != null, LibraryModel.Shared.SelectAll),
         Built("deselect", "Deselect", "Cmd+Shift+A", "PhotoSelection.swift", () => LibraryModel.Shared.HasExplicitSelection,
               LibraryModel.Shared.CollapseSelection),   // needs a selection of two
@@ -97,13 +115,20 @@ static class CommandTable {
               () => Trash.Confirm(Scope)),
         Built("delete-rejected", "Delete rejected photos…", null, "OrionApp+Files.swift", () => LibraryModel.Shared.RejectedCount > 0,
               () => Trash.Confirm(LibraryModel.Shared.Photos.Where(p => p.Rejected).ToList())),
-        Built("apply-crop", "Apply crop", "Enter", "OrionApp+Commands.swift", () => Cropping, () => Shell?.Select("Light")),
+        // Enter also closes the path the pen is drawing (close-path): a key runs one command.
+        Built("apply-crop", "Apply crop", "Enter", "OrionApp+Commands.swift", () => Cropping || Masking && Mask.CanClosePath,
+              () => { if (Cropping) Shell?.Select("Light"); else Mask.ClosePath(); }),
         Built("cancel-crop", "Cancel crop", "Escape", "OrionApp+Commands.swift", () => E.Tool != CanvasTool.None || Cropping || Comparing, Escape),
         // The Mask tab's keys (u4); `[` `]` fold into the rotate rows, which own those keys, and Escape's armed-tool step disarms a draw.
         Built("mask-overlay", "Show mask overlay", "O", "DevelopPanels+Mask.swift", () => Masking, () => Mask.Overlay ^= true),
         Built("mask-feather-less", "Less mask feather", "Shift+OemOpenBrackets", "DevelopPanels+Mask.swift", () => Masking && Mask.Current != null, () => Feather(-0.1f)),
         Built("mask-feather-more", "More mask feather", "Shift+OemCloseBrackets", "DevelopPanels+Mask.swift", () => Masking && Mask.Current != null, () => Feather(0.1f)),
-        Built("delete-mask-shape", "Delete mask shape", "Delete", "DevelopPanels+Mask.swift", () => Masking && Mask.Current != null, () => Mask.Remove(Mask.Selected)),
+        Built("close-path", "Close path", null, "MaskGroup.cs", () => Masking && Mask.CanClosePath, () => Mask.ClosePath()),
+        Built("remove-path-point", "Remove last path point", "Back", "MaskGroup.cs", () => Masking && Mask.PathDraft.Count > 0, Mask.RemovePathPoint),
+        // While the pen is armed, Delete only takes back its last point (remove-path-point), as Backspace does.
+        Built("delete-mask-shape", "Delete mask shape", "Delete", "DevelopPanels+Mask.swift",
+              () => Masking && (Mask.Drawing == MaskGroup.PathTool ? Mask.PathDraft.Count > 0 : Mask.Current != null),
+              () => { if (Mask.Drawing == MaskGroup.PathTool) Mask.RemovePathPoint(); else Mask.Remove(Mask.Selected); }),
 
         // Assistant (AssistantCommands): ⌘⌥A, since ⌘⇧A is Deselect.
         Built("toggle-assistant", "Show assistant", "Cmd+Alt+A", "AssistantPanel.swift", () => true, AssistantPanel.Toggle),
@@ -126,6 +151,19 @@ static class CommandTable {
     static Command Stub(string name, string title, string? keys, string owner, Func<bool> canRun) =>
         new(name, title, keys, owner, canRun, null);
 
+    static Avalonia.Point ZoomAnchor => CanvasState.Pointer ?? new Avalonia.Point(0.5, 0.5);
+
+    /// A preset as Lightroom names it: 1:4 under 1, 2:1 over.
+    static string Ratio(double r) => r < 1 ? $"1:{Math.Round(1 / r)}" : $"{Math.Round(r)}:1";
+
+    /// In the gallery a step moves the focus ring, never the canvas: two hundred
+    /// frames must not be two hundred decodes (cullActions.step).
+    static void Step(int direction) {
+        if (GalleryMode.On) GalleryMode.Move(direction > 0 ? GalleryMode.Direction.Right : GalleryMode.Direction.Left);
+        else if (Comparing) SideBySide.Step(direction);
+        else if (LibraryModel.Shared.Neighbour(E.Current, direction) is { } to) E.Step(to.Index);
+    }
+
     /// handleKey's Escape: an armed tool first, from any tab; then the crop,
     /// reset to the whole frame, and back to Light.
     static void Escape() {
@@ -133,6 +171,13 @@ static class CommandTable {
         if (E.Tool != CanvasTool.None) { E.Tool = CanvasTool.None; return; }
         CropEdit.Reset();
         Shell?.Select("Light");
+    }
+
+    /// Lightroom's W: on the Light tab, where the white balance is, armed or disarmed.
+    static void WhiteBalanceSelector() {
+        bool armed = E.Tool == CanvasTool.WhiteBalance;
+        Shell?.Select("Light");
+        E.Tool = armed ? CanvasTool.None : CanvasTool.WhiteBalance;
     }
 
     /// `[` and `]` size the brush being painted on the Mask tab, as Lightroom's do; elsewhere they turn the photo.

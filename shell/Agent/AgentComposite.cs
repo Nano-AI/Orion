@@ -16,11 +16,11 @@ namespace OrionShell.Agent;
 /// can produce.
 static class AgentComposite {
     public static readonly string[] Fields =
-        ["curve", "gradeShadow", "gradeMidtone", "gradeHighlight", "hueShift", "satShift", "lumShift", "layers", "spots", "maskComponents"];
+        ["curve", "gradeShadow", "gradeMidtone", "gradeHighlight", "hueShift", "satShift", "lumShift", "bwMix", "layers", "spots", "maskComponents"];
 
     static readonly string[] Bands = ["Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple", "Magenta"];
     static readonly string[] SpotKeys = ["destX", "destY", "srcX", "srcY", "radius", "feather", "heal"];
-    static readonly string[] MaskOptional = ["matteId", "matteSource", "name"];
+    static readonly string[] MaskOptional = ["matteId", "matteSource", "name", "path"];
 
     /// Overlays `edits` onto `base` and proves the result still decodes. ⚠ The
     /// base is normalised first (AgentCli.Normal), so every legacy conversion
@@ -60,7 +60,7 @@ static class AgentComposite {
         switch (key) {
             case "curve": Curve(value); break;
             case "gradeShadow" or "gradeMidtone" or "gradeHighlight": Grade(value, key); break;
-            case "hueShift" or "satShift" or "lumShift": Band(value, key); break;
+            case "hueShift" or "satShift" or "lumShift" or "bwMix": Band(value, key); break;
             case "layers": Elements(value, key, (o, label) => Layer(o, label)); break;
             case "spots": Elements(value, key, (o, label) => Spot(o, label)); break;
             case "maskComponents": Elements(value, key, (o, label) => Mask(o, label, photo)); break;
@@ -155,6 +155,13 @@ static class AgentComposite {
         foreach (var f in new[] { "brushStroke", "brushErase" })
             if (o[f] is not JsonArray a || a.Any(n => n?.GetValueKind() != JsonValueKind.Number))
                 throw Rejected($"{label}.{f} must be an array of numbers");
+        // A path row's matte is filled from its points (research/masking.md §5b): a state read back can be sent back.
+        if (o["path"] is { } outline) {
+            if (kind != 4 || outline is not JsonArray a || a.Count < 3 * PathMatte.Stride || a.Count % PathMatte.Stride != 0
+                || a.Any(n => n?.GetValueKind() != JsonValueKind.Number))
+                throw Rejected($"{label}.path must be on a kind 4 row, {PathMatte.Stride} numbers a point, at least 3 points");
+            return;
+        }
         if (kind != 4) return;
         // A model cannot paint a matte, only name one a producer already saved beside the photo.
         if (o["matteId"] is not JsonValue v || v.GetValueKind() != JsonValueKind.String || v.GetValue<string>() is not { Length: > 0 } id)
@@ -200,6 +207,8 @@ static class AgentComposite {
             ("gradeHighlight", "array", Zeros(3), GradeNote),
             ("hueShift", "array", Zeros(8), bands + SendComplete), ("satShift", "array", Zeros(8), bands + SendComplete),
             ("lumShift", "array", Zeros(8), bands + SendComplete),
+            ("bwMix", "array", Zeros(8), bands + " Only while blackWhite is 1: +1 brightens what was that color by up to two stops, "
+             + "-1 darkens it as much, scaled by how saturated it was; 0 everywhere is plain luminance." + SendComplete),
             ("layers", "array", new JsonArray(DevelopJson.DefaultLayer()), LayersNote + SendComplete),
             ("spots", "array", new JsonArray(spot),
              "Every element needs every SpotState field (destX, destY, srcX, srcY, radius, feather, heal); positions 0…1, radius and "
@@ -231,7 +240,7 @@ static class AgentComposite {
     /// The per-kind field map, checked against engine/shaders/mask_component.slang's kind branches.
     /// ⚠ Two traps it closes: a linear gradient ignores `feather` (its length is the feather), and a radial reads `angle`.
     const string MaskNote =
-        "Every element needs every MaskComponentState field except the optional matteId/matteSource/name. ALL coordinates, radii and "
+        "Every element needs every MaskComponentState field except the optional matteId/matteSource/name/path. ALL coordinates, radii and "
         + "lengths are in FRAME space - the sensor's un-turned frame, x and y each 0…1 from the top-left, before crop, straighten, "
         + "rotation and perspective (maskSpace 1, decision #112) - NOT the display-space fractions get_proxy and get_stats' region use. "
         + "detect_faces returns both. kind is 1…6 and decides which fields are read: "
@@ -249,7 +258,8 @@ static class AgentComposite {
         + "3 brush - brushStroke (interleaved x,y dabs), brushErase, brushRadius, brushFlow, brushHardness. A model cannot paint one: "
         + "send no dabs and it covers nothing, so use 2, 5 or 6 instead. "
         + "4 raster matte - matteId, which must name a PNG already saved beside the photograph by a producer (Subject, Sky); a model "
-        + "cannot make one. "
+        + "cannot make one. Or, in place of matteId, a closed path: path, six numbers a point (x, y, then the handle in, then the handle "
+        + "out, frame space; a corner has both handles on its point), at least 3 points, its edge softened by feather 0…1. "
         + "5 luminance range - rangeLo, rangeHi (the band's edges in EV relative to middle grey, as displayed, so they follow the "
         + "exposure slider) and rangeSoft (how many EV each edge takes to ramp). "
         + "6 colour range - colorR, colorG, colorB (the target shade in scene-linear Rec.2020), colorTol and colorSoft, measured in "

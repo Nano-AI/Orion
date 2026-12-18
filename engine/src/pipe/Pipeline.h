@@ -58,9 +58,12 @@ struct Node {
 struct NodeTiming {
     std::string name;
     bool        executed = false;   // false when the cache served it
-    /// GPU milliseconds for this node alone. Zero unless profiling is on —
-    /// see `setProfiling`.
+    /// Milliseconds for this node alone, zero unless profiling is on (see
+    /// `setProfiling`): the GPU's clock where `gpuClock`, else `wallMs`.
     double      ms = 0.0;
+    /// Its submit to completion as the CPU saw it.
+    double      wallMs = 0.0;
+    bool        gpuClock = false;
 };
 
 class Pipeline {
@@ -71,6 +74,8 @@ public:
 
     Pipeline(const Pipeline&)            = delete;
     Pipeline& operator=(const Pipeline&) = delete;
+
+    [[nodiscard]] gpu::Device& device() const noexcept { return device_; }
 
     /// Returns the new node's id. Inputs must already have been added — the
     /// graph is built in dependency order, then verified by compile().
@@ -114,6 +119,12 @@ public:
     /// Uploads the source mosaic. Marks the whole graph dirty.
     void setSource(const void* samples, std::size_t bytesPerRow);
 
+    /// Drops the source texture until the next `setSource`, which allocates it
+    /// again (#318): a kept photo's mosaic lives on the CPU. ⚠ A render before
+    /// that reads a null source; `DevelopPipeline::render` refuses it.
+    void releaseSource() noexcept { source_.reset(); }
+    [[nodiscard]] bool hasSource() const noexcept { return source_ != nullptr; }
+
     /// What the source texture is. R16Uint — one mosaic sample per pixel —
     /// unless a graph whose source is already demosaiced says otherwise.
     /// Must be called before compile(); the texture is allocated there.
@@ -141,6 +152,13 @@ public:
     void resizeAux(int auxId, std::uint32_t width, std::uint32_t height);
 
     [[nodiscard]] std::uint32_t auxWidth(int auxId) const;
+
+    /// Binds a texture other graphs share (the grain plate, one per device) in
+    /// place of this aux slot's own, and dirties its readers; null puts back
+    /// one of its own at 1x1. A shared texture is not this graph's: `auxBytes`
+    /// leaves it out, so the memory rule counts it once, with the rest of the
+    /// device.
+    void shareAux(int auxId, std::shared_ptr<gpu::Texture> texture);
 
     /// Whether a node will run at the next render.
     ///
@@ -193,6 +211,7 @@ public:
     /// min(this, what the device can still give plus what the graph holds).
     /// 2.5e9 by decision #406; tests lower it.
     void setMemoryBudget(std::uint64_t bytes) noexcept { budgetCap_ = bytes; }
+    [[nodiscard]] std::uint64_t memoryBudget() const noexcept { return budgetCap_; }
 
     /// What the rule decided for the last render (`decideMemory`): the
     /// budget, the planned peak under the caching policy, the planned peak
@@ -211,9 +230,28 @@ public:
     /// everything, through the same path a first render takes.
     void releaseOutputs() noexcept;
 
+    /// `releaseOutputs` but for the picture and the pinned outputs, which
+    /// readers outside the graph still read: an idle canvas short of memory
+    /// keeps what it shows and what the eyedropper samples (#406).
+    void releaseCache() noexcept;
+
+    /// The pool's idle textures go back to the driver (after `Device::reclaim`
+    /// on Dawn). An ordinary render never does this; an idle canvas does.
+    void trimPool() noexcept { pool_.shrink(); }
+
     /// Executes every dirty node in one command buffer.
-    /// Returns the GPU-side duration in milliseconds.
-    double render();
+    /// Returns the GPU-side duration in milliseconds, 0 when nothing was dirty.
+    ///
+    /// `wait` false submits and returns (0 ms): the canvas's region past fit,
+    /// whose copy is queued behind it (#22). Until the GPU is done, `busy` is
+    /// true, and every call here that writes what the GPU may still read (a
+    /// render, the source, an aux plate, a release) waits for it first
+    /// (`finishPending`): Metal writes a texture from the CPU at once
+    /// (replaceRegion), Dawn in queue order. Dawn's Readback, a CPU read, is
+    /// queue-ordered too. One render in flight at most.
+    double render(bool wait = true);
+    [[nodiscard]] bool busy();
+    void finishPending();
 
     /// Which nodes actually ran on the last render.
     [[nodiscard]] const std::vector<NodeTiming>& lastRun() const noexcept { return lastRun_; }
@@ -450,7 +488,8 @@ private:
 
     struct AuxSpec { std::uint32_t width, height; gpu::PixelFormat format; };
     std::vector<AuxSpec>                       auxSpecs_;
-    std::vector<std::unique_ptr<gpu::Texture>> aux_;
+    std::vector<std::shared_ptr<gpu::Texture>> aux_;
+    std::vector<bool>                          auxShared_;   // `shareAux`'s, not counted
 
     std::unique_ptr<gpu::Texture> source_;
     gpu::PixelFormat sourceFormat_ = gpu::PixelFormat::R16Uint;
@@ -467,6 +506,8 @@ private:
     /// The render's open command buffer (null when profiling), and the GPU
     /// milliseconds of the batches `giveBack` already submitted.
     std::unique_ptr<gpu::CommandBuffer> batch_;
+    /// A `render(false)` the GPU may still be running.
+    std::unique_ptr<gpu::CommandBuffer> pending_;
     double submittedMs_ = 0.0;
     int failedNode_ = -1;
 

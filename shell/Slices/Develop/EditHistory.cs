@@ -5,11 +5,14 @@ namespace OrionShell.Develop;
 
 /// A port of the Swift app's EditHistory.swift over the session's field values: whole
 /// snapshots rather than deltas, a new branch drops the redoable tail, fifty
-/// deep, reset on every open. Swift records where a control calls
+/// deep. Each photo keeps its own, as Lightroom's does: one left is kept by its
+/// path, the last `Kept` of them, and comes back when the photo does, if the
+/// photo still stands where its history left it (Matches). Swift records where a control calls
 /// `engine.edit(label)`; here every settled render is a candidate, so a panel
 /// cannot forget to record itself. A drag settles once, at its full render.
 /// The label is the control's (CropEdit.Commit) when one said, otherwise the
-/// fields that moved; edits under one label within 0.6 s are one step.
+/// fields that moved; a step joins the last one under its label when its render
+/// started within 0.6 s of that one settling.
 ///
 /// Also `resetEdits` (Engine+Document.swift): the defaults are the state a
 /// photo first opened in, which is the shim's as-shot look.
@@ -18,7 +21,10 @@ static partial class EditHistory {
     sealed record Entry(string Label, float[] State, MaskShape[] Masks, DateTime Time);
 
     const int Depth = 50;
-    static readonly TimeSpan Coalesce = TimeSpan.FromSeconds(0.6);
+    /// Photos whose history is kept once left. An entry is a few kilobytes of floats,
+    /// so twenty full histories are a few megabytes; the cache keeps no more pictures.
+    const int Kept = 20;
+    internal static readonly TimeSpan Coalesce = TimeSpan.FromSeconds(0.6);
     /// View state the crop tab writes, not edits: Swift keeps them out of DevelopState.
     /// And spot_count, which the spots row below carries with the spots themselves:
     /// written back by name after SpotModel.Replace, a stale count undid the restore.
@@ -27,10 +33,16 @@ static partial class EditHistory {
         .Where(f => !NotEdits.Contains(f.Name))
         .SelectMany(f => Enumerable.Range(0, f.Length).Select(i => (f.Name, i))).ToArray();
 
-    static readonly List<Entry> _entries = new();
+    static List<Entry> _entries = new();
     static int _position = -1;
+    /// Whose history is standing, and the others' by path, least recently left first.
+    static string? _photo;
+    static readonly List<(string Photo, List<Entry> Entries, int Position)> _kept = new();
     static string? _label;
     static readonly Dictionary<string, Entry> _defaults = new();
+    /// When the render now settling started: Record measures the pause before it,
+    /// so a slow render does not split a step.
+    static DateTime _began;
 
     static EngineModel E => EngineModel.Shared;
     public static event Action? Changed;
@@ -46,18 +58,43 @@ static partial class EditHistory {
         _ = Masks.MaskGroup.Shared;   // and the mask rows reread on open first, for the same reason
         E.Opened += Opened;
         E.Rendered += Settle;
+        E.Rendering += () => _began = DateTime.Now;
         // The shell opens its first photo before it builds the window that first asks.
         if (E.Handle != 0) Opened();
     }
 
     static void Opened() {
         var opened = new Entry("Opened", Snapshot(), MaskRows(), DateTime.Now);
-        _defaults.TryAdd(E.Photos[E.Current], opened);
+        string photo = E.Photos[E.Current];
+        _defaults.TryAdd(photo, opened);
+        if (_photo != null && _position >= 0) {
+            _kept.RemoveAll(k => k.Photo == _photo);
+            _kept.Add((_photo, _entries, _position));
+            if (_kept.Count > Kept) _kept.RemoveAt(0);
+        }
+        _photo = photo;
+        int at = _kept.FindIndex(k => k.Photo == photo);
+        if (at >= 0) {
+            var (_, entries, position) = _kept[at];
+            _kept.RemoveAt(at);
+            if (Matches(entries[position], opened)) {
+                (_entries, _position, _label) = (entries, position, null);
+                Changed?.Invoke();
+                return;
+            }
+        }
         Reset(opened);
     }
 
+    /// The photo opened as its history left it: an edit made elsewhere since (another
+    /// app on the sidecar, a sync) makes the history someone else's, and it starts again.
+    static bool Matches(Entry left, Entry now) => left.State.SequenceEqual(now.State) && SameMasks(left.Masks, now.Masks);
+
+    /// A fresh history on the photo standing, for a check that counts steps from zero.
+    internal static void Restart() => Reset(new Entry("Opened", Snapshot(), MaskRows(), DateTime.Now));
+
     /// Names the next settled edit, as `engine.edit("Crop") { … }` does.
-    public static void Label(string label) => _label = label;
+    public static void Label(string? label) => _label = label;
 
     /// Every field slot, then the tone curve: it is not an OrionAdjustments field
     /// the table reaches, so without it a curve edit, or a preset's, never undid.
@@ -133,8 +170,7 @@ static partial class EditHistory {
     }
 
     static void Reset(Entry opened) {
-        _entries.Clear();
-        _entries.Add(opened);
+        _entries = [opened];
         _position = 0;
         _label = null;
         Changed?.Invoke();
@@ -162,7 +198,7 @@ static partial class EditHistory {
         if (_position < _entries.Count - 1) _entries.RemoveRange(_position + 1, _entries.Count - _position - 1);
         var now = DateTime.Now;
         var last = _entries[^1];
-        if (last.Label == label && now - last.Time < Coalesce) {
+        if (last.Label == label && _began - last.Time < Coalesce) {
             _entries[^1] = new Entry(label, state, masks, now);
         } else {
             _entries.Add(new Entry(label, state, masks, now));

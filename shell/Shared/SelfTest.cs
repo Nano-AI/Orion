@@ -126,8 +126,12 @@ static partial class SelfTest {
         DesignChecks();
         LayoutChecks();
         CanvasUxChecks();
+        ClippingChecks();
+        ZoomPresetChecks();
         SideBySideChecks();
+        WhiteBalanceChecks();   // before LibraryChecks, which leaves the photo list on a deleted folder
         ToolsChecks();
+        ColorChecks();
         MaskUxChecks();
         MotionChecks();
         SidecarChecks();

@@ -2,7 +2,7 @@
 
 Orion is a fast, subscription-free desktop RAW photo editor: one Avalonia app for macOS, Windows and Linux, built by a solo developer.
 It ships as alpha pre-releases on GitHub; Windows and Linux are not yet supported releases.
-It is source-available, never redistributed.
+It is open source under Apache-2.0.
 
 **Stack:** C++20 engine; Metal compute on macOS, Dawn (WebGPU in C++) on Windows (D3D12) and Linux (Vulkan); Slang shaders; LibRaw decode; OpenColorIO and lcms2 colour; XMP sidecars as the source of truth; the app in `shell/` on Avalonia 12 and .NET 10; Velopack installers and updates from GitHub Releases, packaged by `tools/package-app.sh` (DMG), `tools/package-windows.sh` (Setup.exe and zip) and `tools/package-linux.sh` (AppImage).
 A release must carry the update feed Velopack writes beside the packages.
@@ -26,7 +26,7 @@ A release must carry the update feed Velopack writes beside the packages.
 - **Maintainability is a hard requirement.** One node is one small shader (50 to 150 lines). Adding a feature is a repeatable 3-file change. No file reaches 1000 lines. The developer must be able to hand-edit any file.
 - **Prefer mature libraries** over hand-rolled code, even at some performance cost.
 - **No GPL code or libraries** (notably exiv2). LGPL (LibRaw) only when dynamically linked or relinkable.
-- **Licence.** Orion is under PolyForm Internal Use plus permission for personal use and pull requests: never redistribute or sell it, and never publish any revision under an open licence.
+- **Licence.** Orion is Apache-2.0. Whoever redistributes it keeps the licence text and `NOTICE`, and `NOTICE` credits the creator: never drop that line. GPL code stays out: with it, Orion could not be distributed under Apache-2.0.
 - **Algorithm sourcing.** Every technically non-trivial filter cites a published, dated, established source in `research/`. A filter without one is listed in `research/UNSOURCED.md` until it is sourced or defended.
   - Implementing a published algorithm from its description is fine; say so in the entry. Copying GPL code (darktable, RawTherapee) is not.
   - A module inside a GPL program is not a published algorithm: where the only description is its source code, it cannot be implemented here.
@@ -114,7 +114,9 @@ None of them opens a window.
 
 - Run every gate before claiming a code change works. Docs need none.
 - CI (`.github/workflows/build.yml`) builds and runs `orion-tests` and the selftest on all three systems for pushes to `main` and `ci/**` and for pull requests. `tools/ci-selftest.py` holds the selftest to a stated per-system skip list; the Linux runner has no GPU, so its GPU checks skip.
-  Except a Windows pull request: WARP, a CPU rasterizer, takes two hours over the full run, so there it is `orion-tests --cpu-only` and `--kernels` only, and the full suite and selftest run on the push to `main` (or `ci/**`) and nightly. A Windows-only failure therefore shows up after merging unless the branch is `ci/**`.
+  Except a Windows pull request: WARP, a CPU rasterizer, takes most of an hour over the full `orion-tests`, so there it is `orion-tests --cpu-only`, `--kernels` and the selftest, and the full suite runs on the push to `main` (or `ci/**`) and nightly. A Windows-only rendering failure therefore shows up after merging unless the branch is `ci/**`.
+  Its `gates` job runs `(cd mcp && npm test)`, `check-wiring.py` and `check-gestures.py`; the other gates need a GPU and run only in `open-pr.sh`.
+  Only a pull request cancels its own older run: every push to `main` gets a verdict.
 - `check-gestures.py` and `check-wiring.py` are greps, not compilers: they catch a deleted call, not a wrong one, and reflection or a name built at run time is invisible to them. Triage their reports by hand.
 - A call from the harness does not count as use: `check-wiring.py` reports every method in `shell/` whose only callers are `SelfTest*`, the screenshot scenes or `Unattended.cs`, and a legitimate one says why in `HARNESS_ONLY`.
 - A deleted command-line dispatch opens a window instead of exiting, so `check-modes.py` and `check-screens.py` catch it by timeout.

@@ -4,6 +4,8 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Raw;
+using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -29,23 +31,98 @@ static partial class SelfTest {
             WelcomeChecks();
             ZoomChecks(window, canvas);
             PanChecks(window, canvas);
+            FailedRenderChecks();
+            ZoomHoldChecks(window, canvas);
             CompareUxChecks(window, canvas, overlay);
         } finally {
             CompareState.Clear();
             CanvasState.Viewport.Reset();
             window.Close();
         }
+        FirstRunChecks();
     }
 
-    /// The welcome's entrance with its Open button mid-press: the button animates its own transform
-    /// (a TransformOperations), which the entrance once cast to TranslateTransform and crashed on.
+    /// The welcome in the window, first with no photo ever opened, then after one has: the first run
+    /// says where to start and where to go next, and both ways in are there each time. Settings live
+    /// in a temporary file, as at a window; ORION_SHOTS keeps both at 1440 x 900 and 1000 x 640.
+    static void FirstRunChecks() {
+        var engine = EngineModel.Shared;
+        var list = engine.Photos.ToList();
+        int at = engine.Current;
+        string? settings = ShellSettings.File;
+        var rows = (List<Command>)Commands.All;
+        var real = rows.ToArray();
+        var ran = new List<string>();
+        var window = new MainWindow();
+        string dir = Directory.CreateTempSubdirectory("orion-first-run-").FullName;
+        // The welcome's words on screen, and what its buttons ran.
+        (List<TextBlock> Words, string Ran) Welcome(string shot) {
+            engine.Load([]);
+            var canvas = window.GetVisualDescendants().OfType<CanvasPanel>().Single();
+            window.UpdateLayout();
+            Shot(window, shot);
+            (window.Width, window.Height) = (1000, 640);
+            Shot(window, shot + "-small");
+            (window.Width, window.Height) = (1440, 900);
+            ran.Clear();
+            foreach (var b in canvas.GetVisualDescendants().OfType<StateButton>().Where(b => b.IsEffectivelyVisible))
+                b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            return ([.. canvas.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible)], string.Join(", ", ran));
+        }
+        try {
+            ShellSettings.File = Path.Combine(dir, "settings.json");
+            // The two ways in record that they ran by name, where they would ask for a file dialog the selftest has no window for.
+            for (int i = 0; i < rows.Count; i++)
+                if (rows[i].Name is "open-photo" or "open-folder") { string name = rows[i].Name; rows[i] = rows[i] with { Run = () => ran.Add(name) }; }
+            window.Show();
+            CanvasSlice.Motion.Detach(window);   // the entrance lands at once, as a still shows it
+            var (first, firstRan) = Welcome("welcome-first-run");
+            engine.Load(list);
+            engine.Open(at);
+            Arrived(engine);
+            // The key as the file holds it: renamed, every photographer would see the first run again.
+            bool marked = ShellSettings.Get("photo-opened", 0) == 1;
+            var (later, laterRan) = Welcome("welcome-later");
+            var hint = first.Except(later).ToList();
+            Check(hint.Count == 2 && firstRan == "open-photo, open-folder",
+                  $"a first run's welcome says where to start and where next, which the welcome after a photo has opened does not " +
+                  $"({string.Join(" / ", hint.Select(t => t.Text))}), and its buttons run {firstRan}");
+            Check(hint.Count > 0 && hint.All(t => t.FontSize >= Faces.Mark && Contrast(t.Foreground!, Palette.Surround) >= 4.5),
+                  $"the first-run hint is at least Faces.Mark and 4.5:1 on the surround ({string.Join(", ", hint.Select(t => $"{t.FontSize} pt {Contrast(t.Foreground!, Palette.Surround):0.00}:1"))})");
+            Check(marked && laterRan == "open-photo, open-folder",
+                  $"a photo opening records the first run as over ({marked}), and the welcome after still runs {laterRan}");
+        } finally {
+            for (int i = 0; i < rows.Count; i++) rows[i] = real[i];
+            ShellSettings.File = settings;
+            Directory.Delete(dir, true);
+            window.Close();
+            engine.Load(list);
+            engine.Open(at);
+            Arrived(engine);
+        }
+
+        // WCAG 2's contrast ratio of two solid colours.
+        static double Contrast(IBrush a, IBrush b) {
+            static double Linear(byte v) => v / 255.0 <= 0.04045 ? v / 255.0 / 12.92 : Math.Pow((v / 255.0 + 0.055) / 1.055, 2.4);
+            static double Luminance(IBrush ink) {
+                var c = ((ISolidColorBrush)ink).Color;
+                return 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B);
+            }
+            double x = Luminance(a), y = Luminance(b);
+            return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
+        }
+    }
+
+    /// The welcome's entrance with its buttons mid-press: a button animates its own transform (a
+    /// TransformOperations), which the entrance once cast to TranslateTransform on each row and crashed on.
+    /// The buttons sit inside a row now, so every row is pressed too: no row's transform is the entrance's.
     static void WelcomeChecks() {
         var canvas = new CanvasPanel();
         var window = Show(canvas);
         try {
             canvas.Arrive(CanvasState.Scene.Welcome);
-            foreach (var b in canvas.GetVisualDescendants().OfType<StateButton>())
-                b.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("scale(0.97)");
+            foreach (var c in canvas.Children.OfType<StackPanel>().SelectMany(p => p.Children).Concat(canvas.GetVisualDescendants().OfType<StateButton>()))
+                c.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("scale(0.97)");
             string? threw = null;
             try { Frames(); } catch (InvalidCastException e) { threw = e.Message; }
             Check(threw == null, $"the welcome's entrance survives its button's press transform{(threw == null ? "" : $" ({threw})")}");
@@ -103,6 +180,17 @@ static partial class SelfTest {
         Dispatcher.UIThread.RunJobs();
     }
 
+    /// A trackpad scroll stamped with its own time, raised as Pinch raises the magnify. The
+    /// headless MouseWheel stamps each event after the last one's twenty render ticks, which on
+    /// Linux's CPU Skia (~70 ms a frame) spaces one swipe's events wider than a gesture's pause.
+    static void Scroll(Window window, Point at, Vector delta, ulong timestamp) {
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        var target = window.InputHitTest(at) as Avalonia.Interactivity.Interactive ?? window;
+        target.RaiseEvent(new PointerWheelEventArgs(target, new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true), window, at,
+            timestamp, PointerPointProperties.None, KeyModifiers.None, delta));
+        Dispatcher.UIThread.RunJobs();
+    }
+
     static void ZoomChecks(Window window, CanvasPanel canvas) {
         var vp = CanvasState.Viewport;
         var size = canvas.Bounds.Size;
@@ -128,7 +216,7 @@ static partial class SelfTest {
         engine.Set("exposure_ev", ev + 0.1f);
         var part = engine.Shown.Uv;
         Check(engine.Shown.Graph == Graph.Region && part.Width < 1 && part.Height <= 1 && engine.View is { } seen
-              && part == ViewRegion.Around(seen).Uv && part.Contains(seen.Uv) && seen.Pixels.Width > 0,
+              && part == ViewRegion.Around(seen, ViewRegion.RestMargin).Uv && part.Contains(seen.Uv) && seen.Pixels.Width > 0,
               $"past fit with a plain edit, the engine renders only the part in view and its margin, at the screen's pixels (#22, #401): {engine.Shown.Graph} {part}");
         engine.Set("exposure_ev", ev);
 
@@ -156,12 +244,12 @@ static partial class SelfTest {
         int swiped = CanvasPanel.Swiped;
         double zoom0 = vp.Zoom;
         var center0 = vp.Center;
-        for (int i = 0; i < 6; i++) window.MouseWheel(At(window, canvas, p), new Vector(-0.6, 0.05), RawInputModifiers.None);   // 180 points, one gesture
+        for (int i = 0; i < 6; i++) Scroll(window, At(window, canvas, p), new Vector(-0.6, 0.05), (ulong)(1 + 16 * i));   // 180 points, one gesture
         // "Alone" is no zoom and no pan: the next photo may start its own fit motion (CI's photos differ in size), so Live is not the test.
         Check(CanvasPanel.Swiped == swiped + 1 && vp.IsFit && vp.Zoom == zoom0 && vp.Center == center0,
               $"at fit a sideways trackpad swipe steps one photo, once a gesture, and leaves the view alone ({CanvasPanel.Swiped - swiped} steps, fit {vp.IsFit}, zoom {zoom0:0.###} → {vp.Zoom:0.###}, centre {center0} → {vp.Center})");
-        Thread.Sleep(350);   // a pause is a new gesture where there is no AppKit phase: swipe back, to the photo the checks below expect
-        for (int i = 0; i < 6; i++) window.MouseWheel(At(window, canvas, p), new Vector(0.6, 0.05), RawInputModifiers.None);
+        // A pause is a new gesture where there is no AppKit phase: swipe back, to the photo the checks below expect.
+        for (int i = 0; i < 6; i++) Scroll(window, At(window, canvas, p), new Vector(0.6, 0.05), (ulong)(1 + 16 * 5 + 350 + 16 * i));
         Check(CanvasPanel.Swiped == swiped + 2, $"after a pause the next swipe is a new gesture and steps again ({CanvasPanel.Swiped - swiped} steps)");
         vp.Reset();
 
@@ -222,10 +310,37 @@ static partial class SelfTest {
         vp.Reset();
     }
 
+    /// A rest render the GPU fails under a gliding spring: the failure redraws the canvas, which asks
+    /// for the landing view again, a Render-priority job the loop runs before it looks at the clock.
+    /// Asked once, not until something lets the loop go: here the fault, which gives in after 100.
+    static void FailedRenderChecks() {
+        var vp = CanvasState.Viewport;
+        var engine = EngineModel.Shared;
+        vp.ZoomBy(3, new Point(0.5, 0.5));
+        Frames();
+        Frames(() => !engine.Busy, 2);
+        int failed = 0;
+        var real = engine.RegionRender;
+        engine.RegionRender = (s, uv, pixels, interacting) => ++failed <= 100 ? Graph.Failed : real(s, uv, pixels, interacting);
+        string took;
+        try {
+            vp.Begin();
+            vp.Settle(new Vector(-2, 0));
+            took = Frames();
+        } finally {
+            engine.RegionRender = real;
+        }
+        string said = engine.Timing;
+        engine.Set("exposure_ev", engine.Get("exposure_ev"));
+        Check(failed is > 0 and <= 3 && !vp.Live && !engine.Timing.StartsWith("render failed"),
+              $"a rest render that fails under a gliding spring is asked once, the glide ends and the next edit renders ({failed} failed renders, {took}, '{said}')");
+        vp.Reset();
+    }
+
     /// A pan moves the pixels already rendered (#401): nothing renders while the
-    /// hand is down, held still past the rest delay too, nor once it lets go
-    /// inside the margin the last region was rendered with; past it, the view
-    /// renders once it rests, and the region then covers it.
+    /// hand is down, held still too, nor once it lets go inside the margin the
+    /// last region was rendered with; past it, the view renders under the
+    /// moving hand, again once the hand holds still, and the region then covers it.
     static void RestingPanChecks(Window window, CanvasPanel canvas) {
         var engine = EngineModel.Shared;
         var size = canvas.Bounds.Size;
@@ -240,13 +355,13 @@ static partial class SelfTest {
         void Drag(Vector d, bool hold) {
             window.MouseDown(mid, MouseButton.Left);
             for (int i = 1; i <= 20; i++) window.MouseMove(mid + d * i / 20);
-            if (hold) Frames(() => false, 0.4);   // held still, the button down, past the 150 ms rest
+            if (hold) Frames(() => false, 0.4);   // held still, the button down, past StillFor
             Thread.Sleep(60);   // placed, not thrown: no flick carries it on
             window.MouseUp(mid + d, MouseButton.Left);
             Frames();   // until it rests: a pan past the picture's edge springs back first
-            Frames(() => false, 0.5);   // then the 150 ms rest and its render
+            Frames(() => false, 0.5);   // then the rest render and its copy
         }
-        var margin = new Vector(size.Width, size.Height) * ViewRegion.Margin;
+        var margin = new Vector(size.Width, size.Height) * ViewRegion.HandMargin;
         int before = Session.Renders;
         Drag(-margin / 2, hold: true);
         int inside = Session.Renders - before;
@@ -258,17 +373,66 @@ static partial class SelfTest {
         Check(region ? past > 0 && engine.View is { } seen && engine.Shown.Uv.Contains(seen.Uv) : past == 0,
               region ? $"a pan past the margin renders once it rests, and the region covers the view ({past} renders)"
                      : $"the whole picture at full size covers any view: a pan renders nothing ({past} renders)");
-        // The margin itself: ViewRegion.Margin of the view each side, cut at the picture's edge, never past Dawn's 8192.
-        double m = ViewRegion.Margin * 0.2;
+        if (region) HandPanChecks(window, mid, -margin * 3);
+        // The margin itself: ViewRegion.RestMargin of the view each side, cut at the picture's edge, never past Dawn's 8192.
+        double m = ViewRegion.RestMargin * 0.2;
         var view = (new Rect(m / 2, 0.4, 0.2, 0.2), new PixelSize(2000, 2000));   // nearer the left edge than a margin
-        var near = ViewRegion.Around(view);
+        var near = ViewRegion.Around(view, ViewRegion.RestMargin);
         var big = (new Rect(0.4, 0.4, 0.2, 0.2), new PixelSize(7000, 7000));
-        var huge = ViewRegion.Around(big);
+        var huge = ViewRegion.Around(big, ViewRegion.RestMargin);
         Check(near.Uv.X == 0 && Math.Abs(near.Uv.Right - (m / 2 + 0.2 + m)) < 1e-9 && Math.Abs(near.Uv.Height - (0.2 + 2 * m)) < 1e-9
               && near.Pixels == new PixelSize((int)Math.Round(near.Uv.Width * 10000), (int)Math.Round(near.Uv.Height * 10000))
               && huge.Pixels.Width <= 8192 && huge.Pixels.Height <= 8192 && ViewRegion.Covers(huge, big) && ViewRegion.Covers(near, view)
               && !ViewRegion.Covers(near, (view.Item1, new PixelSize(4000, 4000))),
               $"the region's margin is cut at the picture's edge and at 8192 pixels, and a zoom is never covered ({near.Uv}, {near.Pixels}; {huge.Pixels})");
+    }
+
+    /// Past the margin, with the button still down: a region renders while the
+    /// hand moves, one in flight at a time, and the rest render once it holds still.
+    static void HandPanChecks(Window window, Point mid, Vector d) {
+        var vp = CanvasState.Viewport;
+        int before = EngineModel.Shared.HandRenders;
+        window.MouseDown(mid, MouseButton.Left);
+        for (int i = 1; i <= 20; i++) {
+            window.MouseMove(mid + d * i / 20);
+            Dispatcher.UIThread.RunJobs();   // the render it asked for, once the last has landed
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();   // one frame between moves: never StillFor
+            Thread.Sleep(10);
+        }
+        int moving = EngineModel.Shared.HandRenders - before;
+        Check(vp.Held && moving > 0 && EngineModel.Shared.Shown.Graph == Graph.Region,
+              $"a pan past the margin renders under the moving hand, before the release ({moving} renders)");
+        // Held still, the rest render: a region round the view held wider than a hand's. Where a
+        // headless frame outlasts StillFor it may come between two moves already; either way before the release.
+        Frames(() => false, 0.3);
+        var engine = EngineModel.Shared;
+        static double Area(Rect r) => r.Width * r.Height;
+        Check(vp.Held && engine.View is { } held && engine.Shown.Uv.Contains(held.Uv)
+              && Area(engine.Shown.Uv) > Area(ViewRegion.Around(held, ViewRegion.HandMargin).Uv) * 1.05,
+              $"held still past {CanvasPanel.StillFor * 1000:0} ms of frames, the rest render's region, the button still down ({engine.Shown.Uv})");
+        window.MouseUp(mid + d, MouseButton.Left);
+        Frames();
+    }
+
+    /// A pinch past fit keeps the copy it holds, scaled, until it rests: no
+    /// full-size copy mid-gesture when the zoom crosses a halving.
+    static void ZoomHoldChecks(Window window, CanvasPanel canvas) {
+        var vp = CanvasState.Viewport;
+        vp.ZoomBy(3, new Point(0.5, 0.5));
+        Frames();
+        EngineModel.Shared.Render(preview: false);   // this view at its detail, wider than the screen, whatever rendered before
+        Frames(() => false, 0.5);   // and its copy
+        string setup = $"{EngineModel.Shared.Shown.Graph} {EngineModel.Shared.Shown.Uv}, copy {CopiedPicture.Size}";
+        int begun = CopiedPicture.Begun;
+        double drawn = CanvasPanel.DrawMilliseconds;
+        Pinch(window, At(window, canvas, new Point(canvas.Bounds.Width / 2, canvas.Bounds.Height / 2)), -0.6);
+        using (var frame = new RenderTargetBitmap(new PixelSize((int)canvas.Bounds.Width, (int)canvas.Bounds.Height)))
+            frame.Render(canvas);   // drawn mid-gesture, well inside the pinch's 80 ms rest
+        Check(vp.Live && CanvasPanel.DrawMilliseconds > drawn && CopiedPicture.Begun == begun,
+              $"a pinch across a halving copies nothing until it rests ({CopiedPicture.Begun - begun} copies, live {vp.Live}, from {setup})");
+        Frames();
+        vp.Reset();
+        Frames();
     }
 
     static void CompareUxChecks(Window window, CanvasPanel canvas, CompareOverlay overlay) {

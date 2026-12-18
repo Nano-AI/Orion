@@ -16,7 +16,9 @@ namespace OrionShell.CanvasSlice;
 /// Order 0, so the overlays (crop, mask, spots, compare) stack over it.
 [Panel("canvas", Region.Canvas, 0)]
 public sealed class CanvasPanel : Panel {
-    readonly StackPanel _welcome = Welcome();
+    readonly TextBlock _start = Hint("Open a photo to start, or a folder to browse a whole shoot.", Faces.Body),
+                       _next = Hint("Then drag a slider on the right. The strip below steps through the folder.", Faces.Label);
+    readonly StackPanel _welcome;
     readonly NodeGarden _garden = new();   // behind the welcome, at near-zero contrast
     readonly TextBlock _note = new() { FontSize = Faces.Label, Foreground = Palette.Dim, TextAlignment = TextAlignment.Center,
                                        TextWrapping = TextWrapping.Wrap, MaxWidth = 360 };
@@ -27,7 +29,9 @@ public sealed class CanvasPanel : Panel {
     readonly Drawn _picture;
     readonly SharedPicture _shared = new();   // under _picture: the canvas draws over it
     readonly CopiedPicture _copied = new();   // where _shared does not hold the picture (#386)
+    internal CopiedPicture Copied => _copied;
     readonly Halvings _shown = new(), _original = new();
+    readonly ClippingMask _clipped = new(), _clippedUnder = new();
     (CanvasState.Scene, int, string) _noted;   // what _note says, for which scene, photo and message
     int _version;   // the shown bitmap is reused render after render: same object, new pixels
     Point? _anchor;
@@ -35,7 +39,26 @@ public sealed class CanvasPanel : Panel {
     readonly List<(ulong T, double V)> _x = [], _y = [];
     Interactive? _host;
 
+    /// Set the first time a photo opens with settings to keep, which is at a window: until then the
+    /// welcome carries the first-run hint. Headless there are no settings, so it always does there.
+    const string OpenedKey = "photo-opened";
+    static bool FirstRun => ShellSettings.Get(OpenedKey, 0) == 0;
+    static bool _marked;
+
+    static CanvasPanel() {
+        EngineModel.Shared.Opened += MarkOpened;
+        if (EngineModel.Shared.Handle != 0) MarkOpened();   // a photo that opened before this class was first used
+    }
+
+    /// Once a launch with settings, not on every photo the arrow keys step through: each look reads the file.
+    static void MarkOpened() {
+        if (_marked || ShellSettings.File == null) return;
+        _marked = true;
+        if (FirstRun) ShellSettings.Set(OpenedKey, 1);
+    }
+
     public CanvasPanel() {
+        _welcome = Welcome(_start, _next);
         Margin = new Thickness(CanvasState.Inset);
         Background = Brushes.Transparent;   // the whole canvas takes a press, as the MTKView does
         _picture = new Drawn(c => {
@@ -46,7 +69,7 @@ public sealed class CanvasPanel : Panel {
         // Try again reopens this photo; Skip moves on. Neither takes the arrow keys, which keep browsing.
         _choices.Children.AddRange([
             new StateButton(null, "Try again", () => { var e = EngineModel.Shared; if (e.Current >= 0) e.Open(e.Current); }) { Focusable = false },
-            new StateButton(null, "Skip", () => Commands.Run(EngineModel.Shared.Current < EngineModel.Shared.Photos.Count - 1
+            new StateButton(null, "Skip", () => Commands.Run(Library.LibraryModel.Shared.Neighbour(EngineModel.Shared.Current, 1) != null
                                                              ? "next-photo" : "previous-photo")) { Focusable = false },
         ]);
         _state = new StackPanel { Spacing = Space.Md, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
@@ -54,6 +77,7 @@ public sealed class CanvasPanel : Panel {
         Children.AddRange([_shared, _picture, _garden, _welcome, _state]);
         _shared.Arrived += _picture.InvalidateVisual;
         _copied.Arrived += () => { _version++; _picture.InvalidateVisual(); };
+        _copied.Showing = Showing;
         // Before the first draw says how wide the picture is: the first copy is not the whole render.
         SizeChanged += (_, e) => {
             _copied.Seed(e.NewSize.Width * (TopLevel.GetTopLevel(this)?.RenderScaling ?? 1));
@@ -61,6 +85,7 @@ public sealed class CanvasPanel : Panel {
         };
         CanvasState.Changed += Refresh;
         CompareState.Moved += _picture.InvalidateVisual;   // a divider drag repaints the picture and nothing else
+        Clipping.Changed += _picture.InvalidateVisual;
         EngineModel.Shared.Shown.Changed += () => { _version++; Refresh(); };   // the picture: only through this seam
         EngineModel.Shared.PropertyChanged += (_, e) => {
             if (e.PropertyName is nameof(EngineModel.Current) or nameof(EngineModel.Timing)) Refresh();
@@ -102,6 +127,7 @@ public sealed class CanvasPanel : Panel {
             Motion.Run(_loader, dt => { _loader.Advance(dt); return CanvasState.Now == CanvasState.Scene.Loading; });
         }
         if (scene != CanvasState.Scene.Welcome) return;
+        _start.IsVisible = _next.IsVisible = FirstRun;
         Motion.Run(_garden, dt => { _garden.Advance(dt); return CanvasState.Now == CanvasState.Scene.Welcome; });
         // The rows fade in turn; the rise is the column's, whose transform is ours alone. A row's own
         // transform is not: the Open button animates it for its press, and casting it crashed the app.
@@ -120,22 +146,51 @@ public sealed class CanvasPanel : Panel {
     }
 
     /// Past fit the engine renders only what is on screen (#22): tells it what
-    /// that is, the part of the picture in view and the device pixels it covers.
-    /// Only at rest: while a hand or a spring moves the view the canvas moves the
-    /// pixels already rendered and the engine does nothing (#401).
+    /// that is, the part of the picture in view and the device pixels it covers,
+    /// and what moves it: a hand (a pan renders under it, #401) or a spring,
+    /// whose landing renders while it glides.
     void Tell() {
         var size = Bounds.Size;
         double a = CanvasState.ImageAspect;
         var vp = CanvasState.Viewport;
-        if (vp.Live || CropEdit.Previewing || a <= 0 || size.Width <= 0 || size.Height <= 0) return;
+        // A canvas no window shows still hears CanvasState: its view is nobody's, and two
+        // canvases telling theirs in turn would each render the other's away.
+        if (!Showing() || CropEdit.Previewing || a <= 0 || size.Width <= 0 || size.Height <= 0) return;
         vp.Measure(a, size.Width / size.Height);
-        var whole = CanvasState.Whole(size);
-        var seen = CanvasState.DrawnFrame(size);
-        if (seen.Width <= 0 || seen.Height <= 0) return;
+        if (ViewAt(null) is not { } seen) return;
+        var engine = EngineModel.Shared;
+        engine.View = seen;
+        if (vp.Held) engine.Pan();
+        else if (vp.Live && vp.Landing is { } landing && ViewAt(landing) is { } there) engine.Land(there);
+    }
+
+    bool Showing() => TopLevel.GetTopLevel(this) is { IsVisible: true } && IsEffectivelyVisible;
+
+    /// The part of the picture in view at `at` (the zoom and centre on screen
+    /// when null), and the device pixels it covers.
+    (Rect Uv, PixelSize Pixels)? ViewAt((double Zoom, Point Center)? at) {
+        var size = Bounds.Size;
+        var whole = CanvasState.Whole(size, at);
+        var seen = whole.Intersect(new Rect(size));
+        if (seen.Width <= 0 || seen.Height <= 0) return null;
         double scaling = TopLevel.GetTopLevel(this)?.RenderScaling ?? 1;
-        EngineModel.Shared.View = (new Rect((seen.X - whole.X) / whole.Width, (seen.Y - whole.Y) / whole.Height,
-                                            seen.Width / whole.Width, seen.Height / whole.Height),
-                                   new PixelSize((int)Math.Round(seen.Width * scaling), (int)Math.Round(seen.Height * scaling)));
+        return (new Rect((seen.X - whole.X) / whole.Width, (seen.Y - whole.Y) / whole.Height, seen.Width / whole.Width, seen.Height / whole.Height),
+                new PixelSize((int)Math.Round(seen.Width * scaling), (int)Math.Round(seen.Height * scaling)));
+    }
+
+    /// Seconds of frames a hand holds the view still before that counts as
+    /// rest for rendering (not for the spring, which waits for the release):
+    /// three frames at 60 Hz, past the gap between a moving hand's events.
+    internal const double StillFor = 0.05;
+    readonly object _still = new();
+
+    void Still() {
+        double waited = 0;
+        Motion.Run(_still, dt => {
+            if ((waited += dt) < StillFor) return true;
+            if (_anchor != null) EngineModel.Shared.Rested();
+            return false;
+        });
     }
 
     /// What failed, as far as the shell can tell without the engine's word for it.
@@ -196,34 +251,52 @@ public sealed class CanvasPanel : Panel {
         // Past 4× a pixel is a square, not a blur; below it, filtered.
         var mode = vp.FitScale * vp.Zoom > 4 ? BitmapInterpolationMode.None : BitmapInterpolationMode.HighQuality;
         // A region sits where its part of the picture is, and moves with it until the next.
-        var uv = engine.Shown.Graph == Graph.Region ? engine.Shown.Uv : new Rect(0, 0, 1, 1);
-        var dest = new Rect(whole.X + uv.X * whole.Width, whole.Y + uv.Y * whole.Height,
-                            uv.Width * whole.Width, uv.Height * whole.Height);
+        Rect At(Rect uv) => new(whole.X + uv.X * whole.Width, whole.Y + uv.Y * whole.Height, uv.Width * whole.Width, uv.Height * whole.Height);
+        var dest = At(engine.Shown.Graph == Graph.Region ? engine.Shown.Uv : new Rect(0, 0, 1, 1));
         double pixels = dest.Width * scaling;   // the shown picture's width on screen, in device pixels
-        // The render straight from the GPU when the shared surface holds it (#317), else its screen-sized copy (#386).
+        // The render straight from the GPU when the shared surface holds it (#317), else its screen-sized copy (#386),
+        // which may be of the render before, where its own pixels belong.
         // ponytail: the crop tool's turned clip takes the CPU copy (CompositionVisual.Clip is internal); a mask over the visual lifts that.
-        bool shared = _shared.Place(CropEdit.Previewing ? null : engine.Shown, dest, mode, pixels);
+        // The clipping overlay reads the copy's pixels, so it takes the copy too.
+        bool shared = _shared.Place(CropEdit.Previewing || Clipping.Any ? null : engine.Shown, dest, mode, pixels);
+        Bitmap? picture = null;
+        if (!shared) {
+            picture = _copied.For(engine.Shown, whole.Size, pixels, engine.Interacting || vp.Live);
+            if (picture != null) dest = At(_copied.Uv);
+            else picture = engine.Shown.Bitmap;
+        }
 
         // The whole picture into its place, clipped to the view (a rubber band shows
         // the surround past its edge), or to the turned frame while the crop tool previews.
         using var clip = c.PushGeometryClip(CropEdit.Previewing ? TurnedFrame(whole) : new RectangleGeometry(new Rect(size)));
-        using (c.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = mode })) {
-            // Around a region, the preview: what a pan uncovers until the next region lands.
-            if (dest != whole && engine.Session?.Picture is { } under) {
-                var outside = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(whole), new RectangleGeometry(dest));
-                using (c.PushGeometryClip(outside)) c.DrawImage(under, new Rect(under.Size), whole);
+        // Around a region, the preview: what a pan uncovers until the next region lands.
+        if (dest != whole && engine.Session?.Picture is { } under) {
+            var outside = new CombinedGeometry(GeometryCombineMode.Exclude, new RectangleGeometry(whole), new RectangleGeometry(dest));
+            using (c.PushGeometryClip(outside)) {
+                DrawImage(under, whole);
+                if (Clipping.Any && _clippedUnder.For(under, _version) is { } mask) DrawImage(mask, whole);
             }
-            if (!shared && (_copied.For(engine.Shown, pixels, engine.Interacting) ?? engine.Shown.Bitmap) is { } picture) {
-                // A copy taken in this very draw is new pixels in the same bitmap: its version too.
-                var shown = _shown.For(picture, HashCode.Combine(_version, _copied.Version), pixels);
-                c.DrawImage(shown, new Rect(shown.Size), dest);
-            }
-            if (CompareState.Showing && CompareState.Original is { } original) {
-                // The split lives in view space: it holds still while the picture pans under it.
-                var held = _original.For(original, 0, pixels);
-                using (c.PushGeometryClip(CompareState.OriginalSide(CanvasState.DrawnFrame(size))))
-                    c.DrawImage(held, new Rect(held.Size), whole);
-            }
+        }
+        if (picture != null) {
+            // A copy taken in this very draw is new pixels in the same bitmap: its version too.
+            var shown = _shown.For(picture, HashCode.Combine(_version, _copied.Version), dest.Width * scaling);
+            DrawImage(shown, dest);
+            if (Clipping.Any && _clipped.For(shown, HashCode.Combine(_version, _copied.Version)) is { } mask) DrawImage(mask, dest);
+        }
+        if (CompareState.Showing && CompareState.Original is { } original) {
+            // The split lives in view space: it holds still while the picture pans under it.
+            var held = _original.For(original, 0, pixels);
+            using (c.PushGeometryClip(CompareState.OriginalSide(CanvasState.DrawnFrame(size))))
+                DrawImage(held, whole);
+        }
+
+        // Every bitmap here is already the smallest halving at least as wide as its place (CopiedPicture.Level,
+        // Halvings), so a downscale is under 2x and bilinear holds it. Skia's HighQuality downscale is mipmapped,
+        // and CPU Skia (headless, a software window) rebuilds the chain for every new picture: ~90 ms at fit.
+        // Pushed per image and never around them: Avalonia keeps an outer push's mode over an inner one's.
+        void DrawImage(Bitmap b, Rect into) {
+            var m = mode == BitmapInterpolationMode.None || b.PixelSize.Width < into.Width * scaling ? mode : BitmapInterpolationMode.LowQuality;
+            using (c.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = m })) c.DrawImage(b, new Rect(b.Size), into);
         }
     }
 
@@ -275,7 +348,7 @@ public sealed class CanvasPanel : Panel {
         bool zoomKey = e.KeyModifiers.HasFlag(KeyModifiers.Meta) || e.KeyModifiers.HasFlag(KeyModifiers.Control);
         // At fit there is nothing to pan: a two-finger sideways swipe steps photos, as Photos does.
         if (precise && !zoomKey && CanvasState.Viewport.IsFit && Math.Abs(d.X) > Math.Abs(d.Y)) {
-            Swipe(d.X * points);
+            Swipe(d.X * points, e.Timestamp);
             e.Handled = true;
             return;
         }
@@ -289,21 +362,22 @@ public sealed class CanvasPanel : Panel {
     }
 
     /// Points of sideways travel that make a swipe, and the pause that starts a new one where
-    /// AppKit gives no gesture phase (Windows, Linux).
+    /// AppKit gives no gesture phase (Windows, Linux). The pause is read on the events' own
+    /// clock, not when the UI thread gets to them: a thread busy opening the photo the swipe
+    /// stepped to delivers the rest of the gesture late, all at once.
     const double SwipeStep = 80, SwipeGapMs = 300;
     double _swipe;
     bool _swiped;
-    long _swipeAt;
+    ulong _swipeAt;
     /// Photo steps a swipe has made: the selftest's count (one a gesture, however far it goes).
     internal static int Swiped;
 
     /// One step a gesture: fingers left (content moving left, natural scrolling) is the next photo.
     /// The momentum glide after the fingers lift is not a second swipe.
-    void Swipe(double dx) {
+    void Swipe(double dx, ulong at) {
         if (CanvasNative.Momentum()) return;
-        long now = Environment.TickCount64;
-        if (now - _swipeAt > SwipeGapMs) (_swipe, _swiped) = (0, false);
-        _swipeAt = now;
+        if (at < _swipeAt || at - _swipeAt > SwipeGapMs) (_swipe, _swiped) = (0, false);
+        _swipeAt = at;
         if (!_swiped && Math.Abs(_swipe += dx) >= SwipeStep) {
             _swiped = true;
             Swiped++;
@@ -329,6 +403,12 @@ public sealed class CanvasPanel : Panel {
         if (engine.Tool == CanvasTool.MaskColor) {
             // Engine+Mask.swift's pickMaskColor: the scene colour under the click, not the edited one.
             if (Uv(p) is { } at && CanvasNative.Sample(at) is { } picked) Masks.MaskGroup.Shared.PickColor(picked.Scene, picked.Display);
+            engine.Tool = CanvasTool.None;
+            return;
+        }
+        // The white balance selector: one pick, then disarmed, as Lightroom's.
+        if (engine.Tool == CanvasTool.WhiteBalance) {
+            if (Uv(p) is { } at) Develop.WhiteBalanceTools.Pick(at);
             engine.Tool = CanvasTool.None;
             return;
         }
@@ -358,6 +438,7 @@ public sealed class CanvasPanel : Panel {
 
     void Move(PointerEventArgs e) {
         var p = e.GetPosition(this);
+        CanvasState.Pointer = Anchor(p);
         ColorLoupe.Track(p, Bounds.Size);
         if (_anchor is not { } anchor) return;
         double dx = (p.X - anchor.X) / Math.Max(Bounds.Width, 1), dy = (p.Y - anchor.Y) / Math.Max(Bounds.Height, 1);
@@ -376,6 +457,7 @@ public sealed class CanvasPanel : Panel {
         vp.Pan(new Vector(dx, dy));
         _x.Add((e.Timestamp, vp.Raw.X));
         _y.Add((e.Timestamp, vp.Raw.Y));
+        Still();
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e) => Let(e.Timestamp, e.Pointer);
@@ -387,6 +469,7 @@ public sealed class CanvasPanel : Panel {
     void Let(ulong now, IPointer? pointer) {
         if (_anchor == null) return;
         _anchor = null;
+        Motion.Stop(_still);
         pointer?.Capture(null);
         if (_band != null) {
             _band = null;
@@ -397,15 +480,19 @@ public sealed class CanvasPanel : Panel {
         CanvasState.Viewport.Settle(now == 0 ? default : new Vector(Motion.Velocity(_x, now), Motion.Velocity(_y, now)));
     }
 
-    protected override void OnPointerExited(PointerEventArgs e) => CanvasState.ClearHover();
+    protected override void OnPointerExited(PointerEventArgs e) {
+        CanvasState.Pointer = null;
+        CanvasState.ClearHover();
+    }
 
     /// The welcome mark's size and glow, as the brand sets them (#407): 112 points,
     /// and a soft light of its own brightest star (Alnilam, read from the file) at 16%.
     public const double WelcomeMark = 112;
     static readonly Color Alnilam = BrandArt.Load("symbol-animatable.svg").Shapes.Single(s => s.Id == "star-mid").Fill!.Value;
 
-    /// Nothing open yet: the mark, the name, one line, and the way in, the one primary button.
-    static StackPanel Welcome() => new() {
+    /// Nothing open yet: the mark, the name, one line, and the two ways in, a photo (the one primary
+    /// button) or a folder. On a first run `start` says where to begin and `next` where to go after.
+    static StackPanel Welcome(TextBlock start, TextBlock next) => new() {
         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Spacing = Space.Sm,
         Children = {
             new Artwork("welcome-mark.svg", WelcomeMark) {
@@ -414,12 +501,23 @@ public sealed class CanvasPanel : Panel {
             },
             new TextBlock { Text = "Orion", FontSize = Faces.Display, FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center },
             new TextBlock { Text = "A darkroom for raw files.", Foreground = Palette.Dim, HorizontalAlignment = HorizontalAlignment.Center },
-            new StateButton("folder", "Open a raw file", () => Commands.Run("open-photo"), ButtonKind.Primary) {
-                Height = 28, Margin = new Thickness(0, Space.Lg, 0, 0), HorizontalAlignment = HorizontalAlignment.Center,
-            },
+            new StackPanel { Spacing = Space.Md, Margin = new Thickness(0, Space.Lg, 0, 0), Children = {
+                start,
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.Sm, HorizontalAlignment = HorizontalAlignment.Center, Children = {
+                    new StateButton(null, "Open a photo", () => Commands.Run("open-photo"), ButtonKind.Primary) { Height = 28 },
+                    new StateButton(null, "Open a folder", () => Commands.Run("open-folder")) { Height = 28 },
+                } },
+                next,
+            } },
             new TextBlock { Text = "ARW, DNG, NEF, CR2, CR3, RAF, ORF, RW2. Sony is the tested one.", FontSize = Faces.Mark,
                             Foreground = Palette.Dim, Margin = new Thickness(0, Space.Sm, 0, 0), HorizontalAlignment = HorizontalAlignment.Center },
         },
+    };
+
+    /// Label, not Dim: Dim on the surround is 4.2:1, under the 4.5 words need.
+    static TextBlock Hint(string text, double size) => new() {
+        Text = text, FontSize = size, Foreground = Palette.Label, TextWrapping = TextWrapping.Wrap,
+        TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
     };
 }
 

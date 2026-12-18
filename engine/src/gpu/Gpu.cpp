@@ -170,6 +170,12 @@ void Texture::download(void* dst, std::size_t bytesPerRow,
                     std::min(height, height_));
 }
 
+void Texture::downloadRect(void* dst, std::size_t bytesPerRow, std::uint32_t x, std::uint32_t y,
+                           std::uint32_t width, std::uint32_t height) const {
+    if (x >= width_ || y >= height_) return;
+    impl_->download(dst, bytesPerRow, x, y, std::min(width, width_ - x), std::min(height, height_ - y));
+}
+
 void Texture::readPixel(std::uint32_t x, std::uint32_t y, void* dst) const {
     if (x >= width_ || y >= height_) return;
     impl_->download(dst, bytesPerPixel(format_), x, y, 1, 1);
@@ -207,6 +213,16 @@ void* Kernel::raw() const noexcept { return impl_->raw(); }
 std::uint32_t Kernel::threadExecutionWidth() const noexcept { return impl_->execWidth; }
 std::uint32_t Kernel::maxThreadsPerGroup() const noexcept { return impl_->maxThreads; }
 std::uint32_t Kernel::textureSlotsUsed() const noexcept { return impl_->textureSlots; }
+std::uint32_t Kernel::paramBytes() const noexcept { return impl_->paramBytes; }
+
+void Kernel::checkParams(std::size_t given, const std::string& node) const {
+    const std::uint32_t expected = impl_->paramBytes;
+    if (expected == 0 || given == expected) return;
+    throw std::runtime_error("kernel '" + name_ + "'" + (node.empty() ? "" : " (node '" + node + "')") +
+                             " takes a " + std::to_string(expected) +
+                             "-byte parameter block but was given " + std::to_string(given) +
+                             " - the shader and the binary disagree; rebuild both");
+}
 
 // ── CommandBuffer ──────────────────────────────────────────────────────────
 
@@ -218,12 +234,19 @@ void CommandBuffer::dispatch(const Kernel& kernel,
                              const std::vector<const Texture*>& textures,
                              const void* params, std::size_t paramBytes,
                              std::uint32_t width, std::uint32_t height) {
+    kernel.checkParams(params ? paramBytes : 0);
     impl_->dispatch(kernel, textures, params, paramBytes, width, height);
 }
 
 void CommandBuffer::commitAndWait() { impl_->commitAndWait(); }
 void CommandBuffer::commit() { impl_->commit(); }
+void CommandBuffer::commitTracked() { impl_->commitTracked(); }
+bool CommandBuffer::finished(bool wait) { return impl_->finished(wait); }
+
+void CommandBuffer::timeOnGpu() { impl_->timeOnGpu(); }
 
 double CommandBuffer::gpuMilliseconds() const noexcept { return impl_->gpuMs; }
+bool CommandBuffer::gpuClocked() const noexcept { return impl_->gpuClock; }
+double CommandBuffer::wallMilliseconds() const noexcept { return impl_->wallMs; }
 
 }  // namespace orion::gpu

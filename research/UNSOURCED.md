@@ -1453,6 +1453,15 @@ better or worse relative to the others.
 
 ---
 
+## §34 - The white balance selector's own numbers - added 2026-11-07
+
+[white-balance.md](white-balance.md), `DevelopNeutral.cpp`, `EngineWhiteBalance.cpp`, `WhiteBalance.cs`.
+The model, the neutral condition and grey world are sourced; these are not.
+
+- **Chosen:** the patch is 0.4 % of the frame's width either side of the click (about 24 px on a 6000 px frame, 6 on the preview); a pixel within 5 % of the clip level or with a channel at or below 1e-4 is left out; a patch more than half left out is refused, the whole frame when 99 % is; up to four solve-and-render passes, stopping when the answer moves less than 1 K and 0.001 tint; the result is clamped to the Temperature slider's 2000-12000 K.
+- **Chosen, presets:** Flash at 5500 K on the Planckian is Lightroom's value with no standard behind it; Lightroom's temperature list itself is not published.
+- **What would settle it:** Lightroom's selector measured on a gray card at several sizes for its sampling area; a published flash spectrum for Flash's chromaticity.
+
 ## 19. The inspection verbs' constants - added 2026-09-14
 
 Decision #278, the Swift app's `RegionStats.swift` and the Swift app's `Scenario+Report.swift`.
@@ -1503,14 +1512,12 @@ The shapes are sourced; the numbers that set how hard each one bites are chosen.
   Measured in `testTextureGpu`: a clean card's eighth-deep ripple lifts x2.49 at +1 and x0.30 at −1 with the flat mean held, and the noisy card's numbers do not move (30σ is the larger there).
 - **What would settle it:** a side by side with Lightroom's Texture on high-ISO portraits and foliage at matched strengths, a sweep of `c` in 2.5-4 on real frames for grain regrowth at 100%, and a decision on `m` (fixed multiple against a per-frame quantile) from low-ISO frames.
 
-**Smoothness's strength product `denoiseColor × denoiseSmoothness`, and its chroma noise model** (`DevelopCapture.cpp` `coarseChromaNoise`, §1).
+**Smoothness's strength product `denoiseColor × denoiseSmoothness`, and its chroma noise model** (`DevelopCapture.cpp`, §1).
 - **Sourced:** the transform (the same starlet, Starck, Fadili & Murtagh 2007, two more scales at quarter resolution), the garrote, the reason chroma noise is coarse (Alleysson et al. 2005, Dubois 2005), and `‖W_4‖₂ = 0.0204`, `‖W_5‖₂ = 0.0102`, recomputed from the B3 taps in `testDenoiseSmoothnessGpu` (detail.md's `0.0202` is off in the third figure).
 - **Chosen:** the product, so Color 0 runs nothing and the two never disagree about whether chroma is being denoised; Smoothness 1 means the coarse scales get Color's own `β`.
-- **Derived, then measured, not sourced as a formula:** the coarse shrinks' `σ` is the fit carried through the chroma split (`Σ_c (δ − w_c)² var_c`) and divided by each channel's Bayer sampling density (R, B a quarter, G a half), averaged over the three chroma channels.
-  The plan reused the luma model; on the test's card that removed 37% of the coarse chroma energy at Color 3 against a 67% plateau, and the derived model, 3.0x the luma deviation there, removes 66%.
-  The density argument assumes a demosaic that interpolates each channel from its own samples at coarse scales, which RCD approximately does.
-- **What would settle it:** the quarter chain's own coefficients on a real 12800 frame (a MAD of `w_4` chroma over flat regions) against this model.
-  Real sensors add low-frequency read noise the Poisson-Gaussian fit does not see, so the truth is at or above this, and a per-frame MAD would replace the formula outright.
+- **Superseded 2026-11-07:** the coarse shrinks' `σ` was the fit carried through the chroma split and divided by each channel's Bayer sampling density.
+  It is now the chroma table in `pipe/StarletNoise.h`, measured by transforming simulated noise (high-iso.md §7), which is sourced.
+  The density model had matched a real ISO 8000 frame's chroma MAD within 7% at j = 4, 5, which settles this entry's open question.
 
 **Non-local means' slider mapping and window** (`pipe/NonLocalMeans.h`, `shaders/denoise_nlm.slang`, [high-iso.md](high-iso.md) §4).
 - **Sourced:** the filter, its weight `exp(−max(d² − 2σ², 0)/h²)`, the reference pixel's weight as the neighbourhood maximum, and the parameter table (Buades, Coll & Morel, IPOL 2011); the per-pixel `σ` from the capture model (Foi et al. 2008).
@@ -1545,3 +1552,12 @@ The shapes are sourced; the numbers that set how hard each one bites are chosen.
 - **Chosen, calibration:** a master is a plain per-sample median (an even count averages the middle two); a flat sample with no signal gets gain 1 and is left out of its channel's mean, where no signal is ≤ 0 over the dark or under 0.1 of the channel's mean (`kNoSignal`: a dead pixel or dust core would otherwise divide a light into a hot pixel a tripod stack cannot reject; 0.1 is a guess, a dust shadow is rarely darker than half); a sample clipped before calibration (at white, or 1 in a linear DNG) is left as it is, so demosaic and the clipped-core guard still see it as saturated; no separate flat-darks (the lights' master dark corrects the flats); a calibrated mosaic sample is rounded and clamped to [black, white], so a light below its dark clips at black. `stack/Calibrate.cpp`.
 - **Chosen, finder:** at least 5 frames; cadence agrees within ±2 s on (gap - shutter); astro tag at shutter >= 5 s and ISO >= 800, kept only when the middle frame's embedded preview has a mean luma (Rec. 709 weights on its encoded values) under 0.15 (`StackSuggestion.DarkLuma`).
 - **What would settle it:** real sequences (a 20-frame 20 s sky, a tripod noise set) measured for residual noise against √N, for star roundness after registration, and for how many suggestions a real library gets that its owner would not stack.
+
+## §33 - Black and white's slider-to-gain mapping - added 2026-11-07
+
+[bw-mix.md](bw-mix.md), `ops/bw_ops.slang`.
+The luminance baseline is sourced (BT.2020, Grundland and Dodgson 2007); the band membership is §4's.
+
+- **Chosen:** gray = Y · 2^(kBwStops · chroma · Σ w_b(h) s_b), chroma = (max − min) / max, kBwStops = 2. Two stops at full travel is a guess at Lightroom's range, not a measurement of it.
+- **Invariant tested** (`testBlackWhiteMixGpu`): every slider at 0 is exactly Rec.2020 Y; +1 on a pure band colour whose neighbours carry no weight (green) scales its gray by exactly 2^kBwStops = 4; every slider at −1 is 2^−kBwStops on any fully saturated colour.
+- **What would settle it:** Lightroom's B&W mix measured on a rendered colour chart, slider by slider, or a published per-hue filter factor table to map the travel onto.

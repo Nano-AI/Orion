@@ -11,9 +11,9 @@ static partial class SelfTest {
     static string Fixtures => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Fixtures"));
     static byte[] FixtureEdit(string fixture) => Sidecar.Read(Path.Combine(Fixtures, Path.ChangeExtension(fixture, ".ARW")))!.Develop!;
 
-    // The sidecar's keys, frozen from the Swift app's EditHistory.swift at #380 (GoldenChecks).
+    // The sidecar's keys, frozen from the Swift app's EditHistory.swift at #380 (GoldenChecks), and the two black and white added since.
     static readonly string[] DevelopKeys = [
-        "blacks", "clarity", "contrast", "cropH", "cropW", "cropX", "cropY", "curve", "dehaze", "denoiseColor",
+        "blackWhite", "blacks", "bwMix", "clarity", "contrast", "cropH", "cropW", "cropX", "cropY", "curve", "dehaze", "denoiseColor",
         "denoiseDetail", "denoiseLuma", "denoiseNlm", "denoiseSmoothness", "exposureEv", "fusion", "gradeBalance",
         "gradeHighlight", "gradeMidtone", "gradeShadow", "grainAmount", "grainSize", "highlightRecovery",
         "highlights", "hueShift", "layers", "lensCaBlue", "lensCaRed", "lensChoice", "lensDistortion", "lensVignette",
@@ -266,7 +266,7 @@ static partial class SelfTest {
                 Autosave.Shared.Note(State(1));
                 Autosave.Shared.Flush();
                 int at = engine.Current;
-                bool left = engine.Open(at) || engine.Next() || engine.Previous() || engine.Load(engine.Photos.ToList());
+                bool left = engine.Open(at) || engine.Step(at + 1) || engine.Step(at - 1) || engine.Load(engine.Photos.ToList());
                 Check(!left && engine.Current == at && Autosave.Shared.LastFailure != null && engine.Status == Autosave.Shared.LastFailure,
                       $"a photo whose edit will not save cannot be left, and the status line says why ('{engine.Status}')");
                 // The drawn line, not the model: deleting the footer's failure branch was green everywhere (#125).

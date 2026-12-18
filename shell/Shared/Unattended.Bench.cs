@@ -47,10 +47,11 @@ sealed partial class App {
                 case "open": break;
                 case "swap": SwapScenario(window, m); break;
                 case "drag": DragScenario(m, preview: true); DragScenario(m, preview: false); break;
+                case "drag-heavy": HeavyDragScenario(m); break;
                 case "render": RenderScenario(m); break;
                 case "export": ExportScenario(m); break;
                 case "side-by-side": SideBySideScenario(m); break;
-                default: throw new ArgumentException($"no bench scenario '{name}' (open, swap, drag, render, export, side-by-side; the pan is --bench --pan, Unattended.Pan.cs)");
+                default: throw new ArgumentException($"no bench scenario '{name}' (open, swap, drag, drag-heavy, render, export, side-by-side; the pan is --bench --pan, Unattended.Pan.cs)");
             }
             Native.orion_engine_gpu_memory(EngineModel.Shared.Handle, out ulong gpu);
             m["gpu_engine_mib"] = gpu / 1048576.0;
@@ -125,11 +126,13 @@ sealed partial class App {
         sw.Restart();
         var window = MakeWindow();
         if (window == null) return null;
+        m["window_build_ms"] = sw.Elapsed.TotalMilliseconds;   // MainWindow and every panel constructed
         (window.Width, window.Height) = (1440, 900);   // one laptop-sized window, so every run lays out the same filmstrip
         window.Show();
         window.UpdateLayout();
         Dispatcher.UIThread.RunJobs();
         m["window_ms"] = sw.Elapsed.TotalMilliseconds;
+        m["window_layout_ms"] = m["window_ms"] - m["window_build_ms"];   // shown, measured, arranged, its first jobs run
         m["responsive_ms"] = SinceLaunch();
         m["photos"] = EngineModel.Shared.Photos.Count;
 
@@ -187,23 +190,31 @@ sealed partial class App {
         return s[Math.Clamp((int)Math.Ceiling(q * s.Count) - 1, 0, s.Count - 1)];
     }
 
+    static bool PicturedFull() => Pictured() && EngineModel.Shared.Shown.Graph == Graph.Full;
+
     /// Waits out the background (decodes, the rest render) so the next step starts from rest.
+    /// The rest render is a delay EngineModel.Arrive posts, which neither Opening nor Busy covers;
+    /// one that failed (EngineModel.Present's Timing) is as done as it will get.
     static void Rest(Heartbeat beat) {
         var still = Stopwatch.StartNew();
-        beat.Until(() => {
-            if (EngineModel.Shared.Opening || Busy) still.Restart();
+        bool rested = beat.Until(() => {
+            bool full = PicturedFull() || EngineModel.Shared.Timing.StartsWith("render failed");
+            if (EngineModel.Shared.Opening || Busy || !full) still.Restart();
             return still.ElapsedMilliseconds > 400;
         }, 60);
+        if (!rested) Console.Error.WriteLine($"bench rest: not at rest in 60 s ({Describe()})");
     }
 
     /// A neighbour at reading speed (the cache has had time to fill) and two
     /// jumps of half the list, each until its own picture is drawn. tools/bench.py
     /// passes 24 or more photos, so half the list is past both tiers (#318: about
-    /// ten rendered either side).
+    /// ten rendered either side). Then five more neighbours at reading speed,
+    /// each pressed as the arrow key presses it (Commands.Run).
     static void SwapScenario(Window window, Dictionary<string, double> m) {
         var engine = EngineModel.Shared;
         var beat = new Heartbeat();
         int n = engine.Photos.Count;
+        if (n < 24) throw new InvalidOperationException($"swap needs the 24 or more photos tools/bench.py passes, not {n}");
         double Swap(Func<bool> step) {
             var sw = Stopwatch.StartNew();
             step();
@@ -213,47 +224,91 @@ sealed partial class App {
         }
         Rest(beat);
         var neighbour = new List<double>();
-        for (int i = 0; i < Math.Min(5, n - 1); i++) { neighbour.Add(Swap(engine.Next)); Rest(beat); }
+        for (int i = 0; i < Math.Min(5, n - 1); i++) { neighbour.Add(Swap(() => engine.Step(engine.Current + 1))); Rest(beat); }
         var jump = new List<double>();
         for (int i = 0; i < 2 && n > 2; i++) {
             int target = (engine.Current + n / 2) % n;
             jump.Add(Swap(() => engine.Open(target)));
             Rest(beat);
         }
+        // `ui` is the press's own work on this thread, as the drag counts it.
+        // `full` includes EngineModel.Rest's 300 ms before the rest render: the photographer waits through it.
+        var ui = new List<double>();
+        var full = new List<double>();
+        for (int i = 0; i < 5; i++) {
+            double drawn = CanvasPanel.DrawMilliseconds;
+            var sw = Stopwatch.StartNew();
+            Commands.Run("next-photo");
+            double call = sw.Elapsed.TotalMilliseconds;
+            bool kept = !engine.Opening;
+            Dispatcher.UIThread.RunJobs();
+            Heartbeat.Frame();
+            if (!kept) {
+                Console.Error.WriteLine($"bench swap: photo {engine.Current} was not kept at reading speed ({Kept})");
+                Rest(beat);
+                continue;
+            }
+            ui.Add(call + CanvasPanel.DrawMilliseconds - drawn);
+            if (beat.Until(PicturedFull, 60)) {
+                Heartbeat.Frame();
+                full.Add(sw.Elapsed.TotalMilliseconds);
+            } else Console.Error.WriteLine($"bench swap: no full picture in 60 s ({Describe()})");
+            Rest(beat);
+        }
         if (neighbour.Count > 0) m["swap_neighbour_ms"] = Median(neighbour);
         if (jump.Count > 0) m["swap_jump_ms"] = Median(jump);
+        if (ui.Count > 0) m["swap_neighbour_ui_ms"] = Median(ui);
+        if (full.Count > 0) m["swap_neighbour_full_ms"] = Median(full);
     }
 
-    /// 60 ticks of an exposure drag, each the frame a hand would see: the
+    /// 60 ticks of a slider drag (exposure unless told), each the frame a hand would see: the
     /// write and its render, the queue, then the canvas's frame. The first five
-    /// warm up. `ui` is the product's own work on the UI thread; `frame` adds
-    /// the headless frame, which raster-draws the window on this thread (see
-    /// the note at the top), so it is the larger and the less portable number.
-    static void DragScenario(Dictionary<string, double> m, bool preview) {
+    /// warm up. `ui` is the product's own work on the UI thread, as the pan
+    /// counts it: the write with its render and every Rendered handler, and the
+    /// canvas's draw. `frame` is the whole tick, the headless raster included
+    /// (see the note at the top): that raster also runs inside RunJobs, from the
+    /// headless render timer's own DispatcherTimer, once a tick passes 16 ms.
+    /// `raster`, frame less ui, is a reading only: it is no window's cost.
+    static void DragScenario(Dictionary<string, double> m, bool preview, string field = "exposure_ev",
+                             float from = -1, float to = 1, string key = "drag") {
         var engine = EngineModel.Shared;
-        float start = engine.Get("exposure_ev");
+        float start = engine.Get(field);
         var ui = new List<double>();
         var frames = new List<double>();
         var renders = new List<double>();
         if (preview) engine.BeginInteraction();
         for (int i = 0; i < 60; i++) {
+            double drawn = CanvasPanel.DrawMilliseconds;
             var sw = Stopwatch.StartNew();
-            engine.Set("exposure_ev", -1 + 2 * i / 59f);
+            engine.Set(field, from + (to - from) * i / 59f);
+            double set = sw.Elapsed.TotalMilliseconds;
             Dispatcher.UIThread.RunJobs();
-            double work = sw.Elapsed.TotalMilliseconds;
             Heartbeat.Frame();
             if (i < 5) continue;
-            ui.Add(work);
+            ui.Add(set + CanvasPanel.DrawMilliseconds - drawn);
             frames.Add(sw.Elapsed.TotalMilliseconds);
             renders.Add(engine.Last.Render);
         }
         engine.EndInteraction();
-        engine.Set("exposure_ev", start);
-        string k = preview ? "drag_preview" : "drag_full";
+        engine.Set(field, start);
+        string k = preview ? $"{key}_preview" : $"{key}_full";
         m[$"{k}_ui_ms"] = Median(ui);
         m[$"{k}_ui_p95_ms"] = Quantile(ui, 0.95);
         m[$"{k}_frame_ms"] = Median(frames);
+        m[$"{k}_raster"] = Median(frames.Zip(ui, (f, u) => f - u).ToList());   // no unit suffix: tools/bench_stats.py reads it, never judges it
         m[$"{k}_engine_ms"] = Median(renders);
+    }
+
+    /// The drag with clarity 1, denoise luminance 2 and texture 1 on, the
+    /// Luminance slider moved about 2: the heaviest common edit, timed as `drag`.
+    static void HeavyDragScenario(Dictionary<string, double> m) {
+        var engine = EngineModel.Shared;
+        engine.Set("clarity", 1);
+        engine.Set("texture", 1);
+        engine.Set("denoise_luma", 2);
+        Rest(new Heartbeat());
+        DragScenario(m, preview: true, "denoise_luma", 1.5f, 2.5f, "drag_heavy");
+        DragScenario(m, preview: false, "denoise_luma", 1.5f, 2.5f, "drag_heavy");
     }
 
     /// The first full-resolution render of the photo, as zooming in asks for

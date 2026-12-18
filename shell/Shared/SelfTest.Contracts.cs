@@ -17,6 +17,8 @@ static partial class SelfTest {
     static partial void ToolsChecks();
     static partial void MaskUxChecks();
     static partial void MotionChecks();
+    // M6 S6.1: the white balance selector and presets.
+    static partial void WhiteBalanceChecks();
     // GitHub issue 23: sidecars and autosave.
     static partial void SidecarChecks();
     // GitHub issue 23, items 4-5: subject and sky mattes, sync settings.
@@ -26,6 +28,12 @@ static partial class SelfTest {
     static partial void AgentChecks();
     // Decision #400: the side-by-side compare.
     static partial void SideBySideChecks();
+    // Lightroom parity: the clipping overlay and the interactive histogram.
+    static partial void ClippingChecks();
+    // Lightroom parity: the zoom presets and keys.
+    static partial void ZoomPresetChecks();
+    // M6 S6.2 and S6.1: black and white, white balance.
+    static partial void ColorChecks();
 
     static void CommandChecks() {
         // Every name a control binds to (Commands.Run/CanRun("…") in this tree) is registered.
@@ -51,11 +59,16 @@ static partial class SelfTest {
         // here even when only a key reaches it. A new one is added to the list.
         string[] registered = ["tab-light", "tab-color", "tab-detail", "tab-optics", "tab-mask", "tab-crop", "tab-presets", "gallery",
             "compare", "compare-side-by-side", "compare-link", "compare-swap", "compare-make-select",
-            "swap-split", "fit", "actual-size", "open-photo", "open-folder", "export", "export-all", "hdr-merge", "stack", "stop-batch",
-            "reveal-session-log", "undo", "redo", "reset-adjustments", "rotate-left", "rotate-right", "reject", "rate-0", "rate-1", "rate-2",
-            "rate-3", "rate-4", "rate-5", "next-photo", "previous-photo", "select-all", "deselect", "trash", "delete-rejected", "apply-crop",
-            "cancel-crop", "mask-overlay", "mask-feather-less", "mask-feather-more", "delete-mask-shape", "toggle-assistant",
-            "copy-mcp-setup", "approve-proposal", "reject-proposal", "check-for-updates", "restart-to-update", "feedback"];
+            "swap-split", "fit", "actual-size", "show-clipping", "show-shadow-clipping", "show-highlight-clipping",
+            "zoom-1-4", "zoom-1-2", "zoom-1-1", "zoom-2-1", "zoom-4-1", "zoom-in", "zoom-out",
+            "open-photo", "open-folder", "export", "export-all", "hdr-merge", "stack", "stop-batch",
+            "reveal-session-log", "undo", "redo", "reset-adjustments", "rotate-left", "rotate-right", "reject", "pick", "flag-reject", "unflag", "rate-0", "rate-1", "rate-2",
+            "rate-3", "rate-4", "rate-5", "next-photo", "previous-photo", "select-all", "deselect", "copy-settings", "paste-settings", "sync-settings",
+            "trash", "delete-rejected", "apply-crop",
+            "cancel-crop", "mask-overlay", "mask-feather-less", "mask-feather-more", "close-path", "remove-path-point", "delete-mask-shape", "toggle-assistant",
+            "copy-mcp-setup", "approve-proposal", "reject-proposal", "check-for-updates", "restart-to-update", "feedback",
+            "white-balance-selector", "white-balance-as-shot", "white-balance-auto", "white-balance-daylight", "white-balance-cloudy",
+            "white-balance-shade", "white-balance-tungsten", "white-balance-fluorescent", "white-balance-flash"];
         var gone = registered.Where(n => Commands.Find(n) == null).ToList();
         var added = Commands.All.Select(c => c.Name).Except(registered).ToList();
         Check(gone.Count == 0 && added.Count == 0, $"the {registered.Length} commands are the frozen list (gone: {string.Join(", ", gone)}; new: {string.Join(", ", added)})");
@@ -68,19 +81,12 @@ static partial class SelfTest {
         Check(Commands.Run("no-such-command").StartsWith("no command"), "an unknown command is refused by name");
     }
 
-    /// Library.neighbor: clamps at both ends, and starts at the first photo when none is current.
     static void PhotoListNavigation() {
         var list = new PhotoList();
         list.Load(["a.arw", "b.arw", "c.arw"]);
-        Check(list.Current == -1 && list.Next() && list.Current == 0, "Next from nothing opens the first photo");
-        Check(list.Go(2) && !list.Next() && list.Current == 2, "Next at the last photo stays put (clamps, no wrap)");
-        Check(list.Previous() && list.Current == 1 && list.Go(0) && !list.Previous() && list.Current == 0,
-              "Previous at the first photo stays put");
-        Check(!list.Go(3) && !list.Go(-1) && list.Current == 0, "Go past either end is refused");
+        Check(list.Current == -1 && list.Go(0) && !list.Go(3) && !list.Go(-1) && list.Current == 0, "Go past either end is refused");
         list.Load(["d.arw"]);
         Check(list.Current == -1, "a new list has nothing current");
-        var empty = new PhotoList();
-        Check(!empty.Next() && !empty.Previous() && empty.Current == -1, "an empty list goes nowhere");
     }
 
     static void SessionContracts(EngineModel engine) {
@@ -138,7 +144,7 @@ static partial class SelfTest {
         // One photo: there is nowhere to step, and stepping does not reopen it.
         if (engine.Photos.Count == 1) {
             nint handle = engine.Handle;
-            Check(!engine.Next() && !engine.Previous() && engine.Handle == handle, "Next/Previous clamp on a one-photo list");
+            Check(!engine.Step(1) && !engine.Step(-1) && engine.Handle == handle, "a step past either end of a one-photo list goes nowhere");
         }
     }
 

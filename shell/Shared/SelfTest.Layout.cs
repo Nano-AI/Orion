@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
@@ -23,6 +24,8 @@ static partial class SelfTest {
         Rest(engine);   // an earlier check may have left a decode in flight
         SegmentedChecks();
         CaptureChecks();
+        CaptionCheck();
+        if (engine.Handle != 0) SettleChecks(engine);
         if (engine.Handle == 0 || engine.Photos.Count < 2) return;
         int start = engine.Current;
         var window = new MainWindow();
@@ -69,7 +72,7 @@ static partial class SelfTest {
         var before = ToolColumn(window);
         bool full = Levels.Bins.Length > 0;
 
-        engine.Next();
+        Commands.Run("next-photo");
         var swapping = ToolColumn(window);
         var sw = Stopwatch.StartNew();
         while (engine.Opening && sw.ElapsedMilliseconds < 5000) Pump(2);
@@ -91,7 +94,7 @@ static partial class SelfTest {
 
         // Held past 500 ms (a drag holds the full render back): the pulse runs, then stops when the bins land.
         engine.BeginInteraction();
-        engine.Previous();
+        Commands.Run("previous-photo");
         sw.Restart();
         while (engine.Opening && sw.ElapsedMilliseconds < 5000) Pump(2);
         Pump(200);
@@ -100,12 +103,64 @@ static partial class SelfTest {
         bool late = histogram.Pulsing;
         var pulsing = ToolColumn(window);
         engine.EndInteraction();
-        Pump(150);
+        Pump(150 + (int)Settled.After.TotalMilliseconds);
         Check(!early && late && !histogram.Pulsing && Levels.Bins.Length > 0 && before.SequenceEqual(pulsing),
               $"the histogram pulses only once it has waited 500 ms, in place, and stops when it fills (at 200 ms {early}, at 700 ms {late})");
         Check(histogram.GetVisualDescendants().OfType<Control>().Any(c => ToolTip.GetTip(c) is string t && t.StartsWith("Shadows clipped"))
               && histogram.GetVisualDescendants().OfType<Control>().Any(c => ToolTip.GetTip(c) is string t && t.StartsWith("Highlights clipped")),
               "each clipping flag says what it measures");
+    }
+
+    /// The histogram and the flat-frame samples read the render back once the edit settles: a lone
+    /// render outside a drag at once, a burst once at its end, a drag never.
+    static void SettleChecks(EngineModel engine) {
+        int rest = 150 + (int)Settled.After.TotalMilliseconds;
+        Rest(engine);
+        Pump(rest);
+        float start = engine.Get("exposure_ev");
+        var (bins, judged) = (Levels.Bins, FlatFrameCheck.Judged);
+        engine.BeginInteraction();
+        for (int i = 1; i <= 3; i++) engine.Set("exposure_ev", start + 0.1f * i);
+        Pump(rest);
+        bool drag = ReferenceEquals(Levels.Bins, bins) && FlatFrameCheck.Judged == judged;
+        engine.EndInteraction();
+        Pump(rest);
+
+        (bins, judged) = (Levels.Bins, FlatFrameCheck.Judged);
+        engine.Set("exposure_ev", start - 0.1f);
+        bool lone = !ReferenceEquals(Levels.Bins, bins) && Levels.Bins.Length > 0 && FlatFrameCheck.Judged == judged + 1;
+
+        (bins, judged) = (Levels.Bins, FlatFrameCheck.Judged);
+        for (int i = 2; i <= 5; i++) engine.Set("exposure_ev", start - 0.1f * i);
+        bool waits = ReferenceEquals(Levels.Bins, bins) && FlatFrameCheck.Judged == judged;
+        Pump(rest);
+        int burst = FlatFrameCheck.Judged - judged;
+        bool measured = !ReferenceEquals(Levels.Bins, bins) && Levels.Bins.Length > 0;
+
+        // A slow GPU (WARP) spends longer than After inside each render and in each read back;
+        // subscribers that sleep there stand in for it.
+        int slowMs = (int)Settled.After.TotalMilliseconds + 40;
+        void Slow(object? _, PropertyChangedEventArgs e) { if (e.PropertyName == nameof(EngineModel.Picture)) Thread.Sleep(slowMs); }
+        void SlowRead() => Thread.Sleep(slowMs);
+        judged = FlatFrameCheck.Judged;
+        engine.PropertyChanged += Slow;
+        Settled.Fired += SlowRead;
+        for (int i = 1; i <= 4; i++) engine.Set("exposure_ev", start + 0.1f * i);
+        engine.PropertyChanged -= Slow;
+        Settled.Fired -= SlowRead;
+        int during = FlatFrameCheck.Judged - judged;
+        Pump(rest);
+        int slow = FlatFrameCheck.Judged - judged;
+
+        engine.Set("exposure_ev", start);
+        Pump(rest);
+        Check(during == 1 && slow == 2,
+              $"four renders each {slowMs} ms long, back to back, read at the first and once after the last, never between " +
+              $"(reads during {during}, after {slow})");
+        Check(drag && lone && waits && measured && burst == 1,
+              $"the histogram and the flat-frame check never read mid-drag, read a lone render at once, and read four quick " +
+              $"renders once, {Settled.After.TotalMilliseconds} ms after the last (drag untouched {drag}, lone read at once {lone}, " +
+              $"burst untouched at first {waits}, measured after {measured}, flat-frame reads for the burst {burst})");
     }
 
     static void SplitterChecks(MainWindow window) {
@@ -308,6 +363,18 @@ static partial class SelfTest {
 
     /// A cell's title: its words, or the name an icon cell is spoken by.
     static string? Spoken(StateButton b) => Avalonia.Automation.AutomationProperties.GetName(b) is { Length: > 0 } name ? name : b.Label;
+
+    /// Only macOS leaves the toolbar room for its window buttons, so only there may it run under the title bar.
+    static void CaptionCheck() {
+        var window = new MainWindow();
+        bool mac = OperatingSystem.IsMacOS();
+        double left = window.FindControl<Grid>("ToolbarHost")!.Margin.Left;
+        Check(window.ExtendClientAreaToDecorationsHint == mac && (left == 80) == mac
+              && window.ExtendClientAreaTitleBarHeightHint == (mac ? Layout.Toolbar : -1),
+              "the window extends into the title bar only on macOS, and only there leaves the traffic lights 80 px " +
+              $"(extends {window.ExtendClientAreaToDecorationsHint}, title bar {window.ExtendClientAreaTitleBarHeightHint}, toolbar left {left})");
+        window.Close();
+    }
 
     static void ToolbarChecks(Window window) {
         var tips = window.GetVisualDescendants().OfType<ToolbarPanel>().Single().GetVisualDescendants().OfType<StateButton>()

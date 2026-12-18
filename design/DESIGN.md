@@ -19,10 +19,10 @@ Controls and states boards). Committed 2026-10-27.
 
 | Axis | Choice | Why |
 |---|---|---|
-| Neutrals | `tokens.json` greys unchanged, near-perfectly neutral | A tinted grey is a color cast in a raw editor (tokens.json's own rule) |
-| Accent | `accent` role, Periwinkle #8F9BC4 in `dusk` (cyan #4DB6C4 in `hubble` and `belt`), **interaction only**: edited value, slider fill, focus ring, pressed toggle, primary action, and the current selection (you are here). Words on it are Dusk ground #111B26. The edited dot is `status` | The brand identity's UI colour (#407), never in the mark. Low chroma (OKLCH C 0.062), so it reads as a quiet signal, not a brand flood. ⚠ It sits in the indigo band the cyan was chosen to avoid, and its lightness is the label grey's: see Brand identity |
+| Neutrals | `tokens.json` greys, near-perfectly neutral | A tinted grey is a color cast in a raw editor (tokens.json's own rule) |
+| Accent | `accent` role, Periwinkle #8F9BC4 in `dusk` (cyan #4DB6C4 in `hubble` and `belt`), **interaction only**: edited value, slider fill, focus ring, pressed toggle, primary action, and the current selection (you are here). Words on it are Dusk ground #111B26. The edited dot is `status` | The brand identity's UI colour (#407), never in the mark. Low chroma (OKLCH C 0.062), so it reads as a quiet signal, not a brand flood. ⚠ It sits in the indigo band the cyan was chosen to avoid, and its lightness is the dim grey's: see Brand identity |
 | Words | System face (SF Pro on macOS, Segoe UI on Windows) | Native controls read as native; Apple HIG. Deliberate override of the deslop skill's ban on system type |
-| Numbers | Barlow Semi Condensed 500, tabular | Every figure looks read off a dial; condensed fits five-digit Kelvin in a 54 px readout. SIL OFL 1.1, fine to bundle in a proprietary app |
+| Numbers | Barlow Semi Condensed 500, tabular | Every figure looks read off a dial; condensed fits five-digit Kelvin in a 54 px readout. SIL OFL 1.1, fine to bundle |
 | Case | Sentence case everywhere; no tracked all-caps labels | Removes the most common generated-UI tell |
 | Signature move | **Light-meter scale sliders**: tracks marked in real units (stops, Kelvin, degrees), the edit fills from the default rather than from the left end | Says what a slider does in the photographer's units, and shows at a glance what has been edited |
 
@@ -101,10 +101,10 @@ Measured for `dusk`, by `build-tokens.py`'s formulas:
 | Accent on the site's ground #0B0B0C | 7.17:1 |
 | Dusk ground on the accent (primary button) | 6.33:1 |
 | Dusk ground on the hovered primary (`AccentLift`, a quarter of the way to text: #A5AECD) | 7.89:1 |
-| Accent against dim, label | 1.25, 1.05:1; OKLab distance 0.080, 0.055 (cyan: 0.129, 0.097) |
+| Accent against dim, label | 1.13, 1.52:1; OKLab distance 0.063, 0.127 (cyan: 0.097, 0.131) |
 
 ⚠ The last row is the cost of the brand's colour.
-Periwinkle has the lightness of the label grey and little chroma, so an edited value or a lit control is told from its neighbours by hue alone, and less strongly than the cyan was.
+Periwinkle has the lightness of the dim grey and little chroma, so an edited value or a lit control is told from its neighbours by hue alone, and less strongly than the cyan was.
 Every enforced bar still passes; nothing enforces accent-against-grey, because the cyan never came near it.
 
 ## Proposed token changes (stage 2 applies these through `build-tokens.py`)
@@ -122,13 +122,13 @@ Nothing in `shell/` sets a colour, spacing, radius, font size, shadow or icon si
 
 | Axis | Scale | Rule |
 |---|---|---|
-| Space | 2 · 4 · 6 · 10 · 14 · 18 · 26 (`xs gap sm md pad lg xl`) | Tight inside a group (xs–sm), generous between groups (pad–xl). A control's side padding is `md`, a primary button's `pad` (14); icon to word is `sm`; a label to its control is `gap`; sheets and canvas pills sit `lg` in |
+| Space | 2 · 4 · 6 · 10 · 14 · 18 · 26 (`xs gap sm md pad lg xl`) | Tight inside a group (xs–sm), generous between groups (pad–xl). A control's side padding is `md`, a primary button's `pad` (14); icon to word is `sm` (`xs` where the word sits under its icon, in a tool tab); a label to its control is `gap`; sheets and canvas pills sit `lg` in |
 | Type | 11 · 12 · 13, then 17 · 28 (`Faces.Mark Label Body`, `Title`, `Display`) | 1 px steps for the working text; about 1.3× for the two large words |
 | Radius | 3 · 5 · 7 | `lg` = `md` + 2: a well holding `md` controls 2 px in, so corners are concentric. A pill is half its height |
 | Shadow | one: black .7, y 1, blur 3 | Only under what a hand grabs (thumb, puck, compare handle); hover and press move it from there |
 | Icons | 24-unit grid kept, one 1.6 stroke, `sm` 12 / `md` 16 | Never stretched to a glyph's bounds; `sm` in a row of text, `md` on a button, tab or nameplate |
-| Colour roles | `warn` apart from `star`; `faint` not for words | A warning is not a rating; faint is 2.5:1 |
-| Exempt | 1 px hairlines, ring offsets and the 2 px focus ring, the 80 px traffic lights, pills, the tab cells' 8 px | The tab padding is pinned by `SelfTest.Design` (7.75 spare each side at 322 and at the widest, equal cells at the widest; #403) |
+| Colour roles | `warn` apart from `star`; `faint` not for words; `dim` 7:1 on panel and 4.5:1 on ground, raised, hover and surround; `label` 1.3:1 or more from dim and from text (`build-tokens.py` refuses less) | A warning is not a rating; faint is 2.5:1; at 5.0:1 (3.9:1 on hover) beta testers reported dim as faint |
+| Exempt | 1 px hairlines, ring offsets and the 2 px focus ring, the 80 px traffic lights, pills, the tab cells' room (8 at most, never under 4) | `SelfTest.Design` holds every tab name whole inside its cell at 322 and at the widest, with the room the names' face leaves at 322 each side, and the cells equal at the widest (#403) |
 | Exempt, ink | White and black at an opacity, and their stroke widths, wherever they draw over a photograph or a colour wheel (`Ink.White`/`Ink.Black`, the crop, mask, spot and loupe overlays, the navigator, the wheel's cross and puck outline) | They must read on any picture; a UI grey is tuned for the panels and vanishes on a mid-grey sky |
 | Exempt, data | The loupe's sampled colour, a colour mask's swatch, the histogram's channels, the watermark raster (it draws into the exported file) | They show the photograph's values, not the interface's |
 | Exempt, derived | `AccentLift` (accent toward text), `AnalogTrack.Shade` (the shadow token's alpha), the colour wheel's panel fade | Computed from tokens, so they follow them |
@@ -138,9 +138,9 @@ Nothing in `shell/` sets a colour, spacing, radius, font size, shadow or icon si
 
 | Area | Decision |
 |---|---|
-| Layout | Tool column 322 px to its widest (560, or up to 600 where the tab names' face needs it, #403), resizable by a splitter on the hairline (canvas keeps 360); canvas never wraps under it (a wrapping row made the photo 1506 px tall); single column under 760 px |
+| Layout | Tool column 322 px (more only where a face's seven tab names cannot fit it) to its widest (560, or up to 600 where the longest tab name needs it, #403), resizable by a splitter on the hairline (canvas keeps 360); canvas never wraps under it (a wrapping row made the photo 1506 px tall); single column under 760 px |
 | Overlays | Zoom and rating float over the photo as translucent pills; solid under reduced transparency |
-| Tabs | Selected tab changes color only, never weight; a sliding indicator moves under it |
+| Tabs | Every tool tab shows its icon over its name (`Faces.Mark`, 11); the selected one changes color only, never weight, and a pill slides under it |
 | States | Every control drawn at rest, hover, pressed (scale .97, 100 ms), focus, disabled, edited; canvas has loading, not-cached and couldn't-open states |
 | Errors | Say what failed and offer Try again / Skip; arrows keep browsing |
 | Focus | Two-ring box-shadow (ground, then accent) on buttons; outline on range thumbs |

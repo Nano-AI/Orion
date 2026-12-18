@@ -9,7 +9,7 @@ Algorithm picks come from `RESEARCH.md`; stack from `ARCHITECTURE.md`.
 |---|---|---|
 | Folder-based browse (no catalog) | M1 | Matches how you already work |
 | Grid + filmstrip, fast thumbnails | M1 | Async workers, LRU cache. The grid is the gallery view (#204): G toggles it, embedded-preview cells at 200-400 pt, rate/reject/trash without a decode |
-| Star ratings, reject flags, color labels | M1 | Written to XMP sidecar |
+| Star ratings, reject flags, color labels | M1 | Written to XMP sidecar. Pick flags too (P, X, U, the Picked filter): `orion:Pick`, since Lightroom keeps picks in its catalog, not in XMP |
 | Filter/sort by rating, flag, label, date | M1 | SQLite index makes this instant |
 | XMP sidecars as source of truth | M1 | Portable, no lock-in |
 | Live folder watch (FSEvents) | M6 | S6.9 — a rating written by another app appears without reopening. Costed under *Library index* in `ROADMAP.md` |
@@ -40,8 +40,8 @@ Algorithm picks come from `RESEARCH.md`; stack from `ARCHITECTURE.md`.
 | Feature | Status | Notes |
 |---|---|---|
 | Exposure, contrast, highlights/shadows, whites/blacks | M1 | All scene-linear. ⚠ The four tone bands are versioned per photograph since #276: `process` 1 is the bands as shipped, 2 adds an identity band at middle grey so a midtone face is off the Highlights flank; a fresh photograph gets 2, a sidecar keeps its own, and only `set process` moves it (no panel affordance yet) |
-| White balance (temp/tint, eyedropper, presets) | M1 | ⚠ **Corrected 2026-08-10, #211: only temp/tint shipped.** The eyedropper and the presets this row has claimed since scope lock exist nowhere in the tree — `DevelopPanels+Light.swift` is two sliders. Queued **M6, S6.1**; the click-a-neutral inversion needs a `research/` entry before code |
-| B&W conversion + per-band gray mix | M6 | S6.2 (#212) — the largest Lightroom parity hole: nothing in the tree maps color to gray per band. LUTs cover looks, not the mix control |
+| White balance (temp/tint, eyedropper, presets) | M1 | ✅ **Built 2026-11-07** (S6.1): the selector (W, a click makes the patch neutral, solved through the DNG temperature/tint model and checked on a re-render) and Lightroom's menu (As shot, Auto as grey world, Daylight, Cloudy, Shade, Tungsten, Fluorescent, Flash) in the Light tab, `research/white-balance.md` |
+| B&W conversion + per-band gray mix | M6 | ✅ **Built 2026-11-07** (S6.2): Treatment (Color or Black & white) and eight band sliders in the Color tab, gray = Rec.2020 Y times a per-band gain in stops after every colour control and before the grade (`ops/bw_ops.slang`, `research/bw-mix.md`); the Monochrome preset turns it on |
 | Vibrance / saturation | M1 | |
 | Tone curve (parametric + point, per-channel) | M2 | |
 | HSL / color mixer (8 hue bands) | M2 | |
@@ -112,14 +112,14 @@ Algorithm picks come from `RESEARCH.md`; stack from `ARCHITECTURE.md`.
 |---|---|---|
 | User presets | M4 | ✅ **Built 2026-07-30**. A **patch** over DevelopState, not a state: only the groups it carries are applied. Crop, dust spots and masks are excluded from every group — they belong to one photograph. Four built-in looks, not written to the user file so improving one reaches everybody |
 | Built-in looks | M4 | Sells the "stunning" promise |
-| Copy/paste settings, sync across selection | M4 | ✅ **Built 2026-07-30**. Sync patches sidecars at the JSON-key level without decoding them, so an unedited photo keeps its as-shot white balance. Confirmed, with the group names in the question. ⚠ Applies to every photo in view — no multi-selection yet. Selection scoping queued **M6, S6.10** (#212) |
+| Copy/paste settings, sync across selection | M4 | ✅ **Built 2026-07-30**. Sync patches sidecars at the JSON-key level without decoding them, so an unedited photo keeps its as-shot white balance. Confirmed, with the group names in the question. ⚠ Applies to every photo in view — no multi-selection yet. Selection scoping queued **M6, S6.10** (#212). Reached from the toolbar's Batch menu as well as the Presets tab, and as the commands `copy-settings` (⇧⌘C on macOS, Ctrl+Shift+C elsewhere), `paste-settings` (⇧⌘V, Ctrl+Shift+V) and `sync-settings` (no key) |
 | Batch export | M4 | ✅ **Built 2026-07-30**. One reused engine, ~466 ms a photo with flat memory. ⚠ Each photo's sidecar is restored before export — without that the second frame exports with the first frame's grade, which looks plausible. Numbered suffixes rather than overwriting |
 
 ## 12. Edit Model
 | Feature | Status | Notes |
 |---|---|---|
 | Non-destructive op stack → sidecar | M0 | Foundational |
-| Undo/redo + history panel | M1 | |
+| Undo/redo + history panel | M1 | Undo and redo built, one history per photo kept across switches (the last 20 left); no history panel yet |
 | Snapshots / versions | M4 | ✅ **Built 2026-08-01**, decision #99. The whole `DevelopState` under a name, in a sibling `PHOTO.orion-snapshots.json` — not the sidecar, which autosave rewrites 900 ms after any slider moves. Restoring keeps the working edit first, as one automatic version, because undo dies with the process. ⚠ Mattes a version names are **pinned against the sweep**; one it can no longer find is named on the row before it is pressed |
 
 ## 13. Export
@@ -140,7 +140,8 @@ Algorithm picks come from `RESEARCH.md`; stack from `ARCHITECTURE.md`.
 | Side-by-side compare | M6 | ✅ Two photos, select and candidate, zoom and pan linked, ratings on the active side: `compare-side-by-side` (C), branch `lh/compare` (#400). The before/after Y-split of S6.6 is still the divider (#212) |
 | Busy state on photo open | M6 | S6.3 (#212) — #151: the canvas holds the *previous* photograph for the 210.9 ms of a cold open, and nothing anywhere marks it stale |
 | Slider color scales | M6 | S6.4 (#212) — temp blue→yellow, tint green→magenta, mixer tracks tinted per band. `AnalogTrack` is flat + accent today |
-| Interactive histogram | M6 | S6.5 (#212) — clipping overlay on the image, drag a region to move the matching slider |
+| Zoom presets | M6 | ✅ Lightroom's 1:4, 1:2, 1:1, 2:1, 4:1 (`zoom-1-4` to `zoom-4-1`); Ctrl+= and Ctrl+- step through them about the pointer, else the centre. Out of section 16: asked for with the first-hour Lightroom parity items |
+| Interactive histogram | M6 | ✅ S6.5 (#212): the clipping overlay on the canvas (`show-clipping`, J; the histogram's flags; Alt on a tone slider's drag), drawn over the picture, never rendered; a drag across one of the histogram's five regions moves its slider. The regions' widths are a choice: Lightroom documents none |
 | Soft proofing | M6 | S6.8 (#212) — lcms2 + OCIO already in the stack; UI plus a proof transform |
 | Keyboard-first workflow | M2 | Capture One's Speed Edit is the model |
 | Neutral-gray dark theme | M1 | Neutral surround improves color judgment |
@@ -168,7 +169,7 @@ None gets code before the developer settles it on an issue.
 | Super resolution / lens blur / reflection removal / adaptive presets | ML, v2 territory |
 | Depth range mask, people-parts masks | Depth data / segmentation models; niche next to the six shipped kinds |
 | **Auto-cull: rank, filter and rate a shoot** | Developer's, 2026-09-06 — *"rank and filter through photos and auto rate then and pick out the best ones"*. ⚠ **Three problems wearing one name, and they do not share a risk profile.** **(1) Defects** — focus (Laplacian variance, Pech-Pacheco et al. ICPR 2000), clipping (the histogram already computes it), blinks (`Vision` is linked (now `shell/native/matte.mm`) and already runs segmentation in `SubjectMatte.swift`). Measurement, not inference, right nearly every time, and most of the actual work: *"340 of these 500 are soft"* is the sentence that saves the afternoon. **(2) Burst grouping** — cluster near-duplicates, rank within each by (1). Where culling time really goes. Still no aesthetics model. **(3) Aesthetic scoring** — NIMA (Talebi & Milanfar, IEEE TIP 2018) is published so the sourcing rule is satisfiable; **provenance is not the problem, taste is.** It is trained on crowd consensus and will confidently rate the photographer's favourite a 4. ⚠ **Never auto-write `rating`.** `Library.swift:19` stores 0-5 in the XMP sidecar and `:101` filters on it, so a machine-written star silently changes what the photographer can see, on files that are irreplaceable — a new field plus a sort order and a confirmed action, never a silent write. ⚠ **A cached score is not reproducible**: `Engine+Document.swift` already warns that Vision's answer moves between OS releases, which is why a missing matte is *recorded* rather than guessed; store what produced a score or store none. ⚠ Run it on the embedded preview, not the raw — 42 MP x 500 frames through anything is not free, and focus and blinks do not need full resolution. **Build (1) alone first**; (3) probably never |
-| Navigator panel, zoom presets | |
+| Navigator panel | |
 | Reference view (pin a second image) | |
 | Second-monitor support | |
 | ISO-adaptive presets | Preset system is a patch model — adaptivity is a new axis |

@@ -17,14 +17,17 @@ static partial class SelfTest {
         var engine = EngineModel.Shared;
         Arrived(engine);   // an earlier check may have left a background decode in flight
         if (engine.Handle == 0) { Check(false, "the tools checks need an open photo"); return; }
-        engine.Open(engine.Current);   // a clean history
+        engine.Open(engine.Current);
         Arrived(engine);
+        EditHistory.Restart();   // a clean history
         CropChecks(engine);
         engine.Open(engine.Current);
         Arrived(engine);
+        EditHistory.Restart();
         PresetChecks(engine);
         engine.Open(engine.Current);
         Arrived(engine);
+        EditHistory.Restart();
         SliderSweep(engine);
         FixedControlChecks(engine);
         LensChecks(engine);
@@ -176,6 +179,7 @@ static partial class SelfTest {
         Check(held && ended, "a crop drag that loses its pointer capture still ends with a full render");
 
         // Sync all… is built (SelfTest.Matte.cs presses its alert): it waits for a copy and a second photo.
+        Uncopy();   // PresetChecks copied: the tab reads the copy as it opens
         Click(window, TabButton(window, "Presets"));
         Click(window, Labelled(window, "Copy"));
         Check(Labelled(window, "Sync all…").IsEnabled == engine.Photos.Count >= 2,
@@ -199,7 +203,7 @@ static partial class SelfTest {
         Click(window, Row("Monochrome"));
         double grey = Chroma(engine.Picture);
         bool chosen = Row("Monochrome").On && builtIns.Where(n => n != "Monochrome").All(n => !Row(n).On);
-        Check(grey < 2 && colour > grey + 5 && chosen && engine.Get("saturation") == -1 && engine.Session!.Curve(0).Count == 2,
+        Check(grey < 2 && colour > grey + 5 && chosen && engine.Get("black_white") == 1 && engine.Session!.Curve(0).Count == 2,
               $"a click on Monochrome makes the render grey and shows it chosen (chroma {colour:0.0} → {grey:0.0})");
         Commands.Run("undo");
         Check(Chroma(engine.Picture) > colour - 1 && !Row("Monochrome").On && engine.Session!.Curve(0).SequenceEqual(bent),
@@ -378,7 +382,7 @@ static partial class SelfTest {
         return window;
     }
 
-    /// A tool tab by its spoken name: the unchosen ones show only their icon.
+    /// A tool tab by its spoken name.
     static StateButton TabButton(MainWindow window, string tab) =>
         window.FindControl<Grid>("TabBar")!.Children.OfType<StateButton>().First(b => Avalonia.Automation.AutomationProperties.GetName(b) == tab);
 

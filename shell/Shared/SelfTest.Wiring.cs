@@ -35,7 +35,9 @@ static partial class SelfTest {
         var engine = EngineModel.Shared;
         if (engine.Handle == 0) return;
         UndoChecks(engine);
+        UndoPerPhoto(engine);
         CompareChecks(engine);
+        CompareSwitch(engine);
         DragPictureChecks(engine);
         GalleryChecks(engine);
         TrashChecks(engine);
@@ -44,16 +46,27 @@ static partial class SelfTest {
     }
 
     static void UndoChecks(EngineModel engine) {
-        engine.Open(engine.Current);   // a clean history: earlier checks' settled renders are steps too
+        EditHistory.Restart();   // a clean history: earlier checks' settled renders are steps too
         float ev = engine.Get("exposure_ev"), contrast = engine.Get("contrast");
+        // Renders slower than the fold window. EditHistory's static constructor, which Restart
+        // has run, subscribed first, so the sleep is render time and not a pause.
+        int slower = (int)EditHistory.Coalesce.TotalMilliseconds + 100;
+        Action slow = () => Thread.Sleep(slower);
+        engine.Rendering += slow;
         engine.Set("exposure_ev", ev + 1);
-        engine.Set("exposure_ev", ev + 1.5f);   // the same control inside 0.6 s: one step
+        engine.Set("exposure_ev", ev + 1.5f);   // the same control at once: one step, however long it renders
+        engine.Rendering -= slow;
         Check(EditHistory.CanUndo && EditHistory.UndoLabel == "exposure_ev", $"an edit is one undo step named for its field ('{EditHistory.UndoLabel}')");
         engine.Set("contrast", contrast + 0.2f);
         Commands.Run("undo");
         Check(engine.Get("contrast") == contrast && engine.Get("exposure_ev") == ev + 1.5f, "undo restores the last control only");
+        Thread.Sleep(slower);
+        engine.Set("exposure_ev", ev + 2);   // after a pause: a step of its own
         Commands.Run("undo");
-        Check(engine.Get("exposure_ev") == ev && !EditHistory.CanUndo, "undo restores a value, and a drag's ticks were one step");
+        float once = engine.Get("exposure_ev");
+        Commands.Run("undo");
+        Check(once == ev + 1.5f && engine.Get("exposure_ev") == ev && !EditHistory.CanUndo,
+              $"undo: two edits of one control at once are one step however long each renders, one after a pause its own ({once - ev:+0.0;-0.0;0}, then {engine.Get("exposure_ev") - ev:+0.0;-0.0;0} EV)");
         Commands.Run("redo");
         Check(engine.Get("exposure_ev") == ev + 1.5f && EditHistory.CanRedo, "redo puts it back");
         Commands.Run("reset-adjustments");
@@ -62,6 +75,39 @@ static partial class SelfTest {
         Commands.Run("undo");
         Check(engine.Get("exposure_ev") == ev + 1.5f, "a reset undoes");
         engine.Set("exposure_ev", ev);
+    }
+
+    /// Each photo keeps its own history across a switch, as Lightroom's does:
+    /// two photos of one raw, so the same pixels and two histories.
+    static void UndoPerPhoto(EngineModel engine) {
+        var list = engine.Photos.ToList();
+        int current = engine.Current;
+        string dir = Directory.CreateTempSubdirectory("orion-undo-").FullName;
+        try {
+            string a = Path.Combine(dir, "a.ARW"), b = Path.Combine(dir, "b.ARW");
+            File.CreateSymbolicLink(a, list[current]);
+            File.CreateSymbolicLink(b, list[current]);
+            engine.Load([a, b]);
+            void Go(int i) { engine.Open(i); Arrived(engine); }
+            Go(0);
+            float ev = engine.Get("exposure_ev");
+            engine.Set("exposure_ev", ev + 1);
+            Go(1);
+            bool fresh = !EditHistory.CanUndo;
+            engine.Set("contrast", engine.Get("contrast") + 0.2f);
+            Go(0);
+            bool kept = EditHistory.CanUndo && EditHistory.UndoLabel == "exposure_ev";
+            Commands.Run("undo");
+            bool undone = engine.Get("exposure_ev") == ev && !EditHistory.CanUndo && EditHistory.CanRedo;
+            Go(1);
+            Check(fresh && kept && undone && EditHistory.UndoLabel == "contrast" && !EditHistory.CanRedo,
+                  $"undo survives a switch of photos: A's edit undoes after B, and B's history is its own (B fresh {fresh}, A kept {kept}, A undone {undone}, B's step '{EditHistory.UndoLabel}')");
+        } finally {
+            engine.Load(list);
+            engine.Open(current);
+            Arrived(engine);
+            Directory.Delete(dir, recursive: true);
+        }
     }
 
     /// The toolbar and the canvas read one compare state: toggling either way, both follow.
@@ -99,6 +145,37 @@ static partial class SelfTest {
         CompareState.Clear();
         window.Close();
         engine.Set("exposure_ev", ev);
+    }
+
+    /// Switching photos while comparing: the split is gone the moment the next photo's picture is up,
+    /// not once its session has decoded. The canvas draws the split only while Showing (CanvasPanel.Draw).
+    static void CompareSwitch(EngineModel engine) {
+        var list = engine.Photos.ToList();
+        int current = engine.Current;
+        string dir = Directory.CreateTempSubdirectory("orion-compare-switch-").FullName;
+        try {
+            var links = Enumerable.Range(0, 6).Select(i => Path.Combine(dir, $"f{i}{Path.GetExtension(list[current])}")).ToList();
+            foreach (var link in links) File.CreateSymbolicLink(link, list[current]);
+            engine.Load(links);
+            OpenAndWait(engine, 0);
+            OpenAndWait(engine, 5);
+            // Six photos are more than the cache decodes beside the one on screen (CachePlan.SessionSlots, up to 4):
+            // photo 0 keeps its picture and loses its session. A change to that size is what "decoding False" means.
+            Pump(() => !engine.Cache.Busy, 30);
+            Commands.Run("compare");
+            Pump(() => CompareState.Original?.PixelSize.Width >= CanvasNative.ImageSize.Width, 60);   // the sharp one: its worker is done with the links
+            bool showing = CompareState.Showing;
+            LibraryModel.Shared.ClickStrip(LibraryModel.Shared.Photos[0], PhotoSelection.Modifiers.None);
+            bool decoding = engine.Opening && engine.Shown.Bitmap != null;
+            Check(showing && decoding && !CompareState.Showing && !CompareState.Comparing,
+                  $"a switch while comparing drops the split as the next photo's picture goes up (showing before {showing}, decoding {decoding}, " +
+                  $"showing after {CompareState.Showing}, comparing {CompareState.Comparing})");
+        } finally {
+            CompareState.Clear();
+            engine.Load(list);
+            OpenAndWait(engine, current);
+            Directory.Delete(dir, recursive: true);
+        }
     }
 
     /// The drag picture: the quarter-size preview lands on exactly the full
@@ -201,8 +278,9 @@ static partial class SelfTest {
 
     static void ExportChecks(EngineModel engine) {
         var settings = ExportSettings.Shared;
-        int size = settings.Size, format = settings.Format;
+        int size = settings.Size, format = settings.Format, space = settings.Space;
         settings.Size = Array.FindIndex(ExportSettings.Sizes, s => s.Code == 1024);
+        settings.Space = Array.FindIndex(ExportSettings.Spaces, s => s.Code == 1);
         string folder = Directory.CreateTempSubdirectory("orion-selftest-").FullName;
         try {
             var run = ExportRun.Run(ExportRun.Plan([engine.Photos[engine.Current]], folder, "jpg"));
@@ -210,6 +288,16 @@ static partial class SelfTest {
             var written = Directory.GetFiles(folder);
             Check(run.Result == "Exported 1 photo." && written.Length == 1 && new FileInfo(written[0]).Length > 10_000 && ExportRun.Progress == null,
                   $"a batch writes through the engine and says so ('{run.Result}')");
+            // Off macOS the writer is ImageWriterPortable.cpp: the camera's EXIF and a
+            // Display P3 profile, as ImageIO writes them on macOS.
+            if (!OperatingSystem.IsMacOS() && written.Length == 1) {
+                var segments = JpegSegments(File.ReadAllBytes(written[0]));
+                string model = CaptureInfo.ReadFile(engine.Photos[engine.Current])?.Camera.Split(' ', 2).Last() ?? "?";
+                Check(segments.Any(s => s.Marker == 0xE1 && Ascii(s.Body).StartsWith("Exif\0\0", StringComparison.Ordinal) && Ascii(s.Body).Contains(model)),
+                      $"an export carries the camera's EXIF ('{model}')");
+                Check(segments.Any(s => s.Marker == 0xE2 && Ascii(s.Body).StartsWith("ICC_PROFILE", StringComparison.Ordinal) && Ascii(s.Body).Contains("Display P3")),
+                      "choosing Display P3 embeds a Display P3 profile");
+            }
 
             // JPEG XL (issue 6): the format choice reaches the engine. With metadata the
             // file is the ISO BMFF container, which opens with a 12-byte "JXL " box.
@@ -218,18 +306,30 @@ static partial class SelfTest {
             while (!jxl.IsCompleted) Dispatcher.UIThread.RunJobs();
             var file = Directory.GetFiles(folder, "*.jxl");
             byte[] head = file.Length == 1 ? File.ReadAllBytes(file[0])[..12] : [];
-            // Off macOS no metadata is written (#376), so the file is the bare codestream, FF 0A.
-            bool signed = OperatingSystem.IsMacOS()
-                ? head.AsSpan().SequenceEqual((byte[])[0, 0, 0, 12, (byte)'J', (byte)'X', (byte)'L', (byte)' ', 13, 10, 0x87, 10])
-                : head.Length == 12 && head[0] == 0xFF && head[1] == 0x0A;
+            bool signed = head.AsSpan().SequenceEqual((byte[])[0, 0, 0, 12, (byte)'J', (byte)'X', (byte)'L', (byte)' ', 13, 10, 0x87, 10]);
             Check(jxl.Result == "Exported 1 photo." && signed,
                   $"choosing JPEG XL writes a .jxl through the engine ('{jxl.Result}')");
         } finally {
             settings.Size = size;
             settings.Format = format;
+            settings.Space = space;
             Directory.Delete(folder, true);
         }
     }
+
+    /// A JPEG's marker segments before the scan (ITU-T T.81 B.1.1).
+    static List<(byte Marker, byte[] Body)> JpegSegments(byte[] b) {
+        var segments = new List<(byte, byte[])>();
+        for (int i = 2; i + 4 <= b.Length && b[i] == 0xFF && b[i + 1] != 0xDA;) {
+            int length = b[i + 2] << 8 | b[i + 3];
+            if (length < 2 || i + 2 + length > b.Length) break;
+            segments.Add((b[i + 1], b[(i + 4)..(i + 2 + length)]));
+            i += 2 + length;
+        }
+        return segments;
+    }
+
+    static string Ascii(byte[] b) => System.Text.Encoding.Latin1.GetString(b);
 
     /// Every built command runs headless without throwing. The ones that need a
     /// window or a person (a file dialog, a confirmation) do nothing here.

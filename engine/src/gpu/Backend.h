@@ -45,6 +45,7 @@ struct Kernel::Impl {
     std::uint32_t execWidth    = 32;
     std::uint32_t maxThreads   = 1024;
     std::uint32_t textureSlots = 0;
+    std::uint32_t paramBytes   = 0;   // buffer(0)'s size, as the compiled shader declares it
 };
 
 struct CommandBuffer::Impl {
@@ -55,7 +56,14 @@ struct CommandBuffer::Impl {
     virtual void commitAndWait() = 0;
     /// Without the wait where the backend can (#386); Metal's readback is synchronous.
     virtual void commit() { commitAndWait(); }
-    double gpuMs = 0.0;
+    /// `commit`, and `finished` then answers for this work; Metal waits here.
+    virtual void commitTracked() { commitAndWait(); }
+    virtual bool finished(bool /*wait*/) { return true; }
+    /// CommandBuffer::timeOnGpu's; nothing to do where every buffer is timed (Metal).
+    virtual void timeOnGpu() {}
+    double gpuMs  = 0.0;
+    double wallMs = 0.0;
+    bool   gpuClock = false;   // gpuMs is the GPU's own clock, not wall time
 };
 
 struct Device::Impl {
@@ -95,7 +103,9 @@ struct Readback::Slot {
 
 /// The driver's own count of what the card can still give, device-wide
 /// (VramFree.cpp, #406): NVML or amdgpu's sysfs on Linux, else Device::kUnknown.
-std::uint64_t driverFreeBytes(std::uint32_t vendorId, std::uint32_t deviceId) noexcept;
+/// `total`, when given, gets the card's size, 0 where the count is unknown.
+std::uint64_t driverFreeBytes(std::uint32_t vendorId, std::uint32_t deviceId,
+                              std::uint64_t* total = nullptr) noexcept;
 
 std::unique_ptr<Device::Impl> makeMetalDevice();
 /// Throws std::runtime_error when the engine was built without Dawn.

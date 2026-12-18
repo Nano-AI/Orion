@@ -110,18 +110,32 @@ public:
     /// (denoise) when the zoom's own step is coarser is then refused too, so
     /// the drag takes the quarter-scale preview at its old cost and the step-1
     /// region follows when the hand stops.
-    double renderRegion(const Region& r, bool interacting = false);
+    ///
+    /// `wait` false submits and returns 0: the canvas copies the region in
+    /// queue order behind it, and `regionBusy` says when the GPU is done.
+    double renderRegion(const Region& r, bool interacting = false, bool wait = true);
 
     /// The region graph, once `renderRegion` has built one.
     [[nodiscard]] bool hasRegion() const noexcept { return region_ != nullptr; }
+    /// A `renderRegion` that did not wait is still on the GPU. Throws if it failed.
+    [[nodiscard]] bool regionBusy() { return region_ && region_->graph().busy(); }
     [[nodiscard]] const pipe::DevelopPipeline& regionDevelop() const;
     /// Frame pixels per region pixel, per axis, that the last region chose.
     [[nodiscard]] int regionStep() const noexcept { return regionStep_; }
 
-    /// Both graphs give their render textures back to Metal and keep the
-    /// decoded photo: what a cache does to a photo it holds but is not
-    /// showing (decision #318). The next render of either rebuilds it.
+    /// Every graph gives back what it holds on the device, the sources
+    /// included, and the decoded photo stays on the CPU: what a cache does to a
+    /// photo it holds but is not showing (decision #318). The next render of
+    /// either graph uploads its source again and rebuilds the rest; a region
+    /// reloads its window. EngineMemory.cpp.
     void releaseRenderMemory() noexcept;
+
+    /// What an idle canvas gives back: every graph's idle pooled textures and,
+    /// when memory is short (`memoryShort`), the full graph's cache but for the
+    /// picture and its pinned outputs. `full`: the full graph's outputs go
+    /// whatever the pressure, as past fit, for a canvas that shows only the
+    /// preview meanwhile (side by side at fit). EngineMemory.cpp.
+    void trim(bool full) noexcept;
 
     /// The canvas's copy of a render (#386), made on first use. Its textures and
     /// copies in flight go with the render memory; its kernel and tickets stay.
@@ -168,6 +182,12 @@ public:
     /// move, in place. Renders several times — it is a one-click action, not
     /// something on the interaction path. research/auto-enhance.md.
     void autoEnhance(pipe::Adjustments& adj);
+
+    /// Writes the white balance that makes the patch around displayed point
+    /// (u, v) neutral into `adj`, `radius` a fraction of the frame's width; a
+    /// negative radius balances the whole frame to grey on average. False, with
+    /// `adj` untouched, when there is nothing to balance on. EngineWhiteBalance.cpp.
+    bool whiteBalanceAt(float u, float v, float radius, pipe::Adjustments& adj);
     void exportImage(const std::string& path, const util::ExportOptions&);
 
     /// Encodes with these options and reports the byte count without writing.
@@ -282,6 +302,8 @@ private:
     // windows from (2 bytes a pixel, 48 MB at 24 MP); read windows back from
     // the full graph's source texture if that ever matters.
     std::shared_ptr<const raw::BayerImage> mosaic_;
+    /// The preview graph's source as uploaded, for its upload after a release.
+    std::shared_ptr<const void>            previewSource_;
     int                                    regionStep_ = 0;
     std::uint32_t                          regionX_ = 0, regionY_ = 0;
     bool                                   regionLoaded_ = false;
@@ -299,6 +321,9 @@ private:
     /// still refuses, the message naming the effect, need and free (#406).
     double renderLean(const std::function<void()>& giveBack);
     void rereleaseFull() noexcept;
+    /// The driver's free count under a quarter of the card, or the rest of the
+    /// device already past the full graph's budget (#406).
+    [[nodiscard]] bool memoryShort() const noexcept;
     Region                                 regionView_{};
     /// What `setAdjustments` last pushed, for the region graph's own apply.
     pipe::Adjustments                      adj_{};

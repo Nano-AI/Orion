@@ -60,11 +60,17 @@ int main(int argc, char** argv) {
     // First, because it is the one that catches a shader and a binary that
     // disagree — a state in which every other GPU test's result is a guess.
     gpu(testBindingCount);
+    gpu(testParamBlockSizeGpu);
     gpu(testDisabledCacheReleaseGpu);
     gpu(testReleaseEveryRenderGpu);
+    gpu(testProfileGpuClockGpu);
     gpu(testGpuBudget42MpGpu);
     gpu(testWarmGraphMatchesFreshGpu);
     gpu(testMemoryRuleGpu);
+    gpu(testKeptPhotoHoldsNothingGpu);
+    gpu(testIdleTrimGpu);
+    gpu(testRegionGoesAfterFullRenderGpu);
+    gpu(testGrainPlateSharedGpu);
     gpu(testDawnParityGpu);
     gpu(testEveryKernelCompilesOnDawnGpu);
 
@@ -100,6 +106,8 @@ int main(int argc, char** argv) {
     gpu(testNlmGpu);
     gpu(testTextureGpu);
     gpu(testDenoiseSmoothnessGpu);
+    gpu(testStarletNoiseGpu);
+    gpu(testDenoiseResidualGpu);
     gpu(testHighlightRecoveryGpu);
     testGradeOffsets();
     gpu(testLensGpu);
@@ -109,6 +117,7 @@ int main(int argc, char** argv) {
     gpu(testLensSourceOnRealSony);
     gpu(testRegionMatchesCropGpu);
     gpu(testRegionAtFrameEdgesGpu);
+    gpu(testRegionWithoutWaitGpu);
     gpu(testRegionDngLensGpu);
     testLensAutoScale();
     gpu(testToneBandsWithoutGuide);
@@ -143,6 +152,9 @@ int main(int argc, char** argv) {
     gpu(testGuideEpsilonInStops);
     testMaskGeometryInverse();
     gpu(testLocalAdjustments);
+    gpu(testBlackWhiteMixGpu);
+    testWhiteBalanceNeutral();
+    gpu(testWhiteBalanceAtGpu);
     gpu(testMaskRangeGpu);
     gpu(testMaskColorGpu);
     testBayerDecimation();
@@ -161,6 +173,11 @@ int main(int argc, char** argv) {
     testExportWatermark();
     testExportJxl();
     testExportSharpening();
+#ifndef __APPLE__
+    testExportColourTags();
+    testExportMetadataTags();
+    testExportTiffDeflate();
+#endif
     testFloatToHalf();
     testDngRoundTrip();
     gpu(testLinearDngOpens);

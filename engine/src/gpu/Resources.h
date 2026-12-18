@@ -61,6 +61,10 @@ public:
     void download(void* dst, std::size_t bytesPerRow,
                   std::uint32_t width, std::uint32_t height) const;
 
+    /// Reads the width x height rectangle whose top-left is (x, y), clipped to the texture.
+    void downloadRect(void* dst, std::size_t bytesPerRow, std::uint32_t x, std::uint32_t y,
+                      std::uint32_t width, std::uint32_t height) const;
+
     /// Reads one pixel. Cheap on unified memory — no blit, no round trip.
     void readPixel(std::uint32_t x, std::uint32_t y, void* dst) const;
 
@@ -154,6 +158,20 @@ public:
     /// declares, and an auto layout refuses a short bind group outright.
     [[nodiscard]] std::uint32_t textureSlotsUsed() const noexcept;
 
+    /// The parameter block's size, as the compiled shader declares it at
+    /// buffer(0); 0 for a kernel that reads none.
+    ///
+    /// ⚠ The other half of the guard above. Metal binds whatever length it is
+    /// given: a binary built before `params::Geometry` grew from 112 to 128
+    /// bytes, loading today's metallib, rendered one flat black frame.
+    /// `checkParams` refuses that, from `CommandBuffer::dispatch` for every
+    /// dispatch and from the graph first, where the node's name is known.
+    [[nodiscard]] std::uint32_t paramBytes() const noexcept;
+
+    /// Throws when `given` bytes are not this kernel's parameter block.
+    /// `node` names the graph node in the message, when there is one.
+    void checkParams(std::size_t given, const std::string& node = {}) const;
+
     struct Impl;   // backend-private
     [[nodiscard]] Impl& impl() const noexcept { return *impl_; }
 
@@ -184,10 +202,26 @@ public:
     /// after it, a `Readback` included (#386). Metal waits anyway.
     void commit();
 
-    /// GPU-side duration of the committed work. Valid after commitAndWait().
-    /// On Dawn, the wall time from submit to completion, which includes the
-    /// wait's own latency (no timestamp queries yet).
+    /// `commit`, then `finished` says when the GPU is done with this work:
+    /// false while it runs, true once it has; `wait` blocks until then. Throws
+    /// if the work failed. Metal waits in `commitTracked`.
+    void commitTracked();
+    bool finished(bool wait);
+
+    /// Asks for the GPU's own clock around this buffer's work, before it is
+    /// committed. On Dawn that is a timestamp written at the start and end of
+    /// its pass, where the device has `timestamp-query`; it costs a resolve and
+    /// a readback, so only profiling asks. Metal times every buffer anyway.
+    void timeOnGpu();
+
+    /// GPU-side duration of the committed work. Valid after commitAndWait(),
+    /// or once `finished` is true. The GPU's clock where `gpuClocked()`, else
+    /// (Dawn without timestamps) `wallMilliseconds()`. A buffer with no
+    /// dispatch submits and waits for nothing.
     [[nodiscard]] double gpuMilliseconds() const noexcept;
+    [[nodiscard]] bool gpuClocked() const noexcept;
+    /// Submit to completion as the CPU saw it, the wait's own latency included.
+    [[nodiscard]] double wallMilliseconds() const noexcept;
 
     struct Impl;   // backend-private
 

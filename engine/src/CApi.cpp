@@ -271,7 +271,9 @@ orion::pipe::Adjustments toAdjustments(OrionEngine* engine, const OrionAdjustmen
         a.hueShift[i] = adj->hue_shift[i];
         a.satShift[i] = adj->sat_shift[i];
         a.lumShift[i] = adj->lum_shift[i];
+        a.bwMix[i]    = std::clamp(adj->bw_mix[i], -1.0f, 1.0f);
     }
+    a.blackWhite = adj->black_white != 0;
     return a;
 }
 }  // namespace
@@ -330,13 +332,23 @@ OrionStatus orion_engine_render_preview(OrionEngine* engine, double* out_ms) {
 
 OrionStatus orion_engine_render_region(OrionEngine* engine, float x, float y,
                                        float w, float h, unsigned out_w,
-                                       unsigned out_h, int interacting,
+                                       unsigned out_h, int flags,
                                        double* out_ms) {
     if (engine == nullptr || !engine->impl.hasImage()) return ORION_ERR_BAD_ARG;
     return guard(engine, [&]() -> OrionStatus {
-        const double ms = engine->impl.renderRegion({x, y, w, h, out_w, out_h}, interacting != 0);
+        const double ms = engine->impl.renderRegion({x, y, w, h, out_w, out_h}, (flags & ORION_REGION_INTERACTING) != 0,
+                                                    (flags & ORION_REGION_NO_WAIT) == 0);
         if (ms < 0.0) return ORION_ERR_BAD_ARG;   // not this edit: render the whole graph
         if (out_ms) *out_ms = ms;
+        return ORION_OK;
+    });
+}
+
+OrionStatus orion_engine_region_busy(OrionEngine* engine, int* out_busy) {
+    if (engine == nullptr || out_busy == nullptr) return ORION_ERR_BAD_ARG;
+    *out_busy = 0;
+    return guard(engine, [&]() -> OrionStatus {
+        *out_busy = engine->impl.regionBusy() ? 1 : 0;
         return ORION_OK;
     });
 }
@@ -365,6 +377,12 @@ OrionStatus orion_engine_region_size(const OrionEngine* engine,
 OrionStatus orion_engine_release_render_memory(OrionEngine* engine) {
     if (engine == nullptr) return ORION_ERR_BAD_ARG;
     engine->impl.releaseRenderMemory();   // noexcept: nothing to guard
+    return ORION_OK;
+}
+
+OrionStatus orion_engine_trim(OrionEngine* engine, int full) {
+    if (engine == nullptr) return ORION_ERR_BAD_ARG;
+    engine->impl.trim(full != 0);   // noexcept: nothing to guard
     return ORION_OK;
 }
 
@@ -521,6 +539,35 @@ OrionStatus orion_engine_auto_enhance(OrionEngine* engine, OrionAdjustments* adj
         adj->clarity     = a.clarity;
         return ORION_OK;
     });
+}
+
+OrionStatus orion_engine_white_balance_at(OrionEngine* engine, float u, float v, float radius,
+                                          OrionAdjustments* adj) {
+    if (engine == nullptr || adj == nullptr) return ORION_ERR_BAD_ARG;
+    return guard(engine, [&]() -> OrionStatus {
+        orion::pipe::Adjustments a = toAdjustments(engine, adj);
+        if (!engine->impl.whiteBalanceAt(u, v, radius, a)) {
+            engine->impl.setError("nothing to balance on there: the patch is clipped or black");
+            return ORION_ERR_BAD_ARG;
+        }
+        adj->temperature_k = a.wb.temperatureK;
+        adj->tint          = a.wb.tint;
+        return ORION_OK;
+    });
+}
+
+OrionStatus orion_white_balance_preset(int index, char* name, int capacity,
+                                       float* out_temperature_k, float* out_tint) {
+    const auto& presets = orion::pipe::kWhiteBalancePresets;
+    if (index < 0 || index >= int(std::size(presets))) return ORION_ERR_BAD_ARG;
+    const auto& p = presets[std::size_t(index)];
+    if (name != nullptr && capacity > 0) {
+        std::strncpy(name, p.name, std::size_t(capacity) - 1);
+        name[capacity - 1] = '\0';
+    }
+    if (out_temperature_k != nullptr) *out_temperature_k = p.wb.temperatureK;
+    if (out_tint != nullptr) *out_tint = p.wb.tint;
+    return ORION_OK;
 }
 
 OrionStatus orion_engine_load_lut(OrionEngine* engine, const char* path) {
