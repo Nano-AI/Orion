@@ -38,13 +38,17 @@ public partial class MainWindow : Window {
 
     public MainWindow(string tab) {
         InitializeComponent();
-        // The toolbar runs under the title bar on macOS alone, the one system it leaves room for:
-        // extended on Windows, Avalonia draws the caption buttons over the toolbar's right end.
-        if (OperatingSystem.IsMacOS()) {
-            ExtendClientAreaToDecorationsHint = true;
-            ExtendClientAreaTitleBarHeightHint = Layout.Toolbar;
-            ToolbarHost.Margin = new Thickness(80, 0, Space.Pad, 0); // traffic lights
-        }
+        // The toolbar is the title bar. macOS's traffic lights sit in its left 80 px; elsewhere the
+        // window has no caption and draws its own there. BorderOnly keeps Windows' resize frame and
+        // snapping, and on Linux has Avalonia draw the border and resize grips. Extended, Windows
+        // hit-tests the client for the caption buttons' roles (WindowButtons' Snap Layouts).
+        ExtendClientAreaToDecorationsHint = true;
+        if (WindowButtons.Custom) {
+            WindowDecorations = WindowDecorations.BorderOnly;
+            TitleBar.Children.Add(new WindowButtons());
+            WindowButtons.Drag(this, Toolbar);
+        } else ExtendClientAreaTitleBarHeightHint = Layout.Toolbar;
+        ToolbarHost.Margin = new Thickness(80, 0, Space.Pad, 0);
         Icon = WindowIconFor();
         AboveTabsHost.Margin = new Thickness(Space.Pad, 0);
         TabWell.Margin = new Thickness(Space.Pad, Space.Md);
