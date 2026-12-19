@@ -117,7 +117,55 @@ STOCKS = {
         [(400, 0.63), (420, 0.49), (441, 0.35), (450, 0.40), (460, 0.54), (470, 0.61), (475, 0.74), (480, 0.95), (485, 1.22), (490, 1.49), (500, 1.82), (510, 1.96), (520, 2.08), (530, 2.20), (540, 2.32), (550, 2.41), (560, 2.31), (570, 2.19), (580, 2.00), (585, 1.69), (590, 1.30), (595, 0.83), (600, 0.34)],
         [(530, 0.05), (538, 0.03), (550, 0.10), (560, 0.31), (570, 0.53), (575, 0.81), (580, 1.13), (590, 1.62), (600, 1.86), (610, 2.04), (620, 2.19), (630, 2.22), (640, 2.29), (654, 2.38), (660, 2.34), (665, 2.20), (670, 2.01), (680, 1.60), (690, 1.15), (695, 0.70), (700, 0.17)],
     ],
+    # ---- Added 2026-12-19, sampled from each PDF's vector paths unless noted
+    # (research/film-emulation.md §2).
+    # Kodak Aerochrome III MS 2427, AS-2569 (2005-11), E.N.D. 1.0, AR-5.
+    "aerochrome_ms_2427": [
+        [(390, 0.25), (400, 0.95), (410, 1.39), (420, 1.51), (430, 1.57), (440, 1.71), (450, 1.64), (460, 1.53), (470, 1.22), (480, 0.71), (490, 0.29), (500, -0.01), (511, -0.35)],
+        [(468, -0.71), (470, -0.59), (480, -0.13), (490, 0.31), (500, 0.64), (510, 0.82), (520, 0.95), (530, 1.09), (540, 1.28), (550, 1.43), (560, 1.40), (570, 1.48), (580, 1.41), (590, 0.91), (601, -0.08)],
+        [(571, -0.39), (580, 0.06), (590, 0.56), (600, 0.94), (610, 1.08), (620, 1.19), (630, 1.33), (640, 1.50), (650, 1.73), (660, 1.73), (670, 0.98), (681, -0.08)],
+    ],
+    # Kodak Aerocolor III 2444, AS-116 (2005-11), D = 0.2 above Dmin.
+    "aerocolor_iii_2444": [
+        [(370, 0.48), (380, 0.65), (390, 0.94), (400, 1.51), (410, 2.03), (420, 2.21), (430, 2.27), (440, 2.35), (450, 2.27), (460, 2.28), (470, 2.38), (480, 1.97), (490, 1.30), (500, 0.83), (510, 0.34)],
+        [(440, 0.47), (450, 0.51), (460, 0.58), (470, 0.68), (480, 0.99), (490, 1.40), (500, 1.68), (510, 1.82), (520, 1.93), (530, 2.07), (540, 2.17), (550, 2.17), (560, 2.14), (570, 2.02), (580, 1.58), (591, 0.58)],
+        [(541, 0.40), (550, 0.55), (560, 0.74), (570, 0.95), (580, 1.42), (590, 1.81), (600, 2.01), (610, 2.10), (620, 2.15), (630, 2.07), (640, 1.84), (650, 1.47), (660, 1.14), (670, 1.07), (680, 1.16), (691, 0.54)],
+    ],
+    # Kodak Aerocolor IV 2460, AS-2652 (2009-10), D = 0.3 above Dmin. The
+    # yellow- and magenta-forming paths cross at 482 nm; each followed through.
+    "aerocolor_iv_2460": [
+        [(385, 1.21), (390, 1.46), (400, 1.88), (410, 1.97), (420, 1.96), (430, 1.98), (440, 2.02), (450, 2.00), (460, 2.07), (470, 2.19), (480, 1.87), (490, 1.27), (500, 1.10), (510, 1.00), (520, 0.97), (530, 1.03), (540, 1.08), (550, 1.08), (560, 1.02), (570, 0.98)],
+        [(390, 1.03), (400, 1.41), (410, 1.43), (420, 1.38), (430, 1.33), (440, 1.25), (450, 1.23), (460, 1.24), (470, 1.22), (480, 1.48), (490, 1.74), (500, 1.85), (510, 1.87), (520, 1.94), (530, 2.04), (540, 2.13), (550, 2.19), (560, 2.14), (570, 2.01), (580, 1.81), (590, 1.18)],
+        [(580, 1.15), (590, 1.56), (600, 1.67), (610, 1.74), (620, 1.83), (630, 1.92), (640, 2.06), (650, 2.16), (660, 2.07), (670, 1.65), (680, 1.31), (690, 1.09)],
+    ],
+    # Fujifilm Eterna Vivid 160, KB-0701E (2007), relative log, D = 0.4 above Dmin.
+    "eterna_vivid_160": [
+        [(390, 0.67), (400, 1.34), (410, 1.81), (420, 1.95), (430, 1.96), (440, 1.96), (450, 1.96), (460, 1.96), (470, 2.11), (480, 2.14), (490, 1.62), (500, 1.02), (510, 0.53)],
+        [(480, 0.28), (490, 0.73), (500, 1.10), (510, 1.31), (520, 1.51), (530, 1.68), (540, 1.86), (550, 1.96), (560, 1.95), (570, 1.87), (580, 1.57), (590, 0.82)],
+        [(570, 0.40), (580, 0.75), (590, 1.10), (600, 1.27), (610, 1.30), (620, 1.28), (630, 1.28), (640, 1.28), (650, 1.16), (660, 0.84)],
+    ],
+    # Kodak Ektachrome 100D 5285, H-1-5285 (2000-01), E-6, Status A, D = 1.0.
+    "ektachrome_100d": [
+        [(380, -0.04), (390, 0.41), (400, 0.96), (410, 1.36), (420, 1.53), (430, 1.58), (440, 1.48), (450, 1.49), (460, 1.45), (470, 1.06), (480, 0.50), (490, 0.06), (500, -0.33)],
+        [(450, -0.77), (460, -0.61), (470, -0.36), (480, -0.04), (490, 0.29), (500, 0.57), (510, 0.76), (520, 0.92), (530, 1.08), (540, 1.25), (550, 1.34), (560, 1.30), (570, 1.34), (580, 1.12), (590, 0.26)],
+        [(520, -0.96), (530, -0.89), (540, -0.81), (550, -0.72), (560, -0.58), (570, -0.38), (580, -0.00), (590, 0.43), (600, 0.80), (610, 0.98), (620, 1.09), (630, 1.23), (640, 1.38), (650, 1.42), (660, 1.03), (670, 0.22)],
+    ],
+    # Eastman EXR 500T 5298, TI2082 (1993-10), p. 8, raster: D = 0.4 above Dmin.
+    "exr_500t": [
+        [(400, 2.66), (410, 2.70), (420, 2.74), (430, 2.72), (440, 2.69), (450, 2.69), (460, 2.69), (470, 2.65), (480, 2.45), (490, 2.12), (500, 1.72), (510, 1.22), (520, 0.77), (530, 0.43), (540, 0.16)],
+        [(460, 0.58), (470, 0.75), (480, 1.05), (490, 1.55), (500, 1.93), (510, 2.12), (520, 2.24), (530, 2.37), (540, 2.48), (550, 2.55), (560, 2.49), (570, 1.94), (580, 1.31), (590, 0.69), (600, 0.08)],
+        [(560, 0.17), (570, 0.84), (580, 1.41), (590, 1.66), (600, 1.79), (610, 1.88), (620, 1.94), (630, 2.00), (640, 2.12), (650, 2.25), (660, 2.17), (670, 1.59), (680, 0.59)],
+    ],
 }
+# Harman Phoenix 200, technical information (2024-09), page 2: a wedge
+# spectrogram to 2856 K tungsten, raster, axis "relative sensitivity" without
+# units. ⚠ Read as log10 relative sensitivity, and divided by the 2856 K
+# Planckian to undo the lamp's tilt (UNSOURCED §37).
+TUNGSTEN_WEDGE = {"phoenix_200": [
+    [(370, 0.28), (380, 0.81), (390, 1.77), (400, 2.21), (410, 2.36), (420, 2.29), (430, 2.15), (440, 2.00), (450, 2.07), (460, 2.07), (470, 1.93), (480, 1.41), (490, 0.79), (500, 0.50), (510, 0.23), (520, 0.01)],
+    [(460, 0.16), (470, 0.78), (480, 1.60), (490, 1.71), (500, 1.85), (510, 1.99), (520, 2.43), (530, 2.84), (540, 3.31), (550, 3.88), (560, 1.74), (570, 1.06), (580, 0.58), (590, 0.07)],
+    [(560, 0.28), (570, 0.72), (580, 1.21), (590, 1.50), (600, 1.64), (610, 1.68), (620, 1.79), (630, 1.92), (640, 2.06), (650, 2.49), (660, 2.84), (670, 3.56), (680, 3.53), (690, 1.92), (700, 1.21), (710, 0.93), (720, 0.66), (730, 0.36), (740, 0.16), (750, 0.07)],
+]}
 # Kodak Professional Tri-X 400, F-4017 (2021-10), D = 1.0 above fog: one layer.
 MONO = {}
 MONO["tri_x_400"] = [(380, 2.72), (400, 2.70), (450, 2.58), (480, 2.38), (500, 2.22), (520, 2.30), (550, 2.40), (575, 2.46),
@@ -134,6 +182,21 @@ MONO["tmax_p3200"] = [(421, 2.20), (430, 2.18), (440, 2.15), (450, 2.11), (460, 
     (560, 1.98), (570, 2.01), (580, 2.05), (590, 2.02), (600, 1.96), (610, 1.89), (620, 1.85),
     (630, 1.84), (640, 1.80), (645, 1.73), (650, 1.54), (655, 1.20), (660, 0.92), (665, 0.67),
     (670, 0.45), (675, 0.26), (680, 0.05), (685, -0.18), (690, -0.40), (695, -0.66), (700, -0.95)]
+# Agfa Scala 200x, The Black & White Manual (5EJKT 0094, c. 2001-04), p. 11,
+# log units, criterion density not stated.
+MONO["scala_200x"] = [(380, 1.22), (390, 1.16), (400, 1.06), (410, 0.97), (420, 0.91), (430, 0.87), (440, 0.84), (450, 0.80),
+    (460, 0.74), (470, 0.66), (480, 0.56), (490, 0.49), (500, 0.51), (510, 0.62), (520, 0.68), (530, 0.69), (540, 0.77),
+    (550, 0.88), (560, 1.00), (570, 0.97), (580, 0.71), (590, 0.57), (600, 0.58), (610, 0.59), (620, 0.56), (630, 0.54),
+    (640, 0.44), (650, -0.11), (660, -0.90)]
+# Agfa Aviphot Pan 400S, data sheet (2006-01), page 2, raster: log
+# sensitivity for D = 1.0 above fog. Behind a 720 nm filter (Rollei's sheet
+# for its Infrared 400 asks for 715-730 nm), so the visible part is cut and
+# almost all of the response lies past the basis's 730 nm: estimated as the
+# EIR's is, from NIR_ESTIMATE.
+AVIPHOT = [(650, 3.20), (660, 3.23), (670, 3.22), (680, 3.15), (690, 2.91), (700, 2.64), (710, 2.62), (720, 2.58),
+    (730, 2.42), (740, 2.14), (750, 1.63), (760, 1.28), (770, 1.06), (780, 0.85), (790, 0.64), (800, 0.45),
+    (810, 0.26), (818, 0.13)]
+IR_FILTER_NM = 720
 
 # Kodak Ektachrome Professional Infrared EIR, TI-2323 (2005-09), D = 1.0 END,
 # unfiltered. Layers sensitive to green, red and infrared; the sheet says a
@@ -187,6 +250,56 @@ def eir_rows(B):
     return [rows[2], rows[1], rows[0]]
 
 
+def wedge_rows(B, layers, kelvin=2856):
+    """Rows from a wedge spectrogram taken to a tungsten lamp: the lamp's
+    Planckian spectrum is divided out, so the rows are equal-energy
+    sensitivities like every other stock's."""
+    lamp = colour.sd_blackbody(kelvin, colour.SpectralShape(WL[0], WL[-1], 5)).values
+    rows = [sensitivity(p) / lamp @ B for p in reversed(layers)]
+    return [r / r.sum() for r in rows]
+
+
+def ir_mono_row():
+    """The infrared black-and-white film behind its 720 nm filter sees only
+    720 nm and up, past the red edge of leaves (their reflectance climbs from
+    red absorption to the near-infrared plateau between about 690 and 730 nm;
+    Horler, Dockray and Barber, "The red edge of plant leaf reflectance",
+    Int. J. Remote Sensing 4(2), 1983). None of that is in a RAW, so the whole
+    row is NIR_ESTIMATE; the sheet says how far the film reaches."""
+    wide = np.arange(500, 901, 5, dtype=float)
+    seen = sensitivity(AVIPHOT, wide) * (wide >= IR_FILTER_NM)
+    print(f"// aviphot_400s behind {IR_FILTER_NM} nm: sensitive to {wide[seen > 1e-3].max():.0f} nm")
+    return NIR_ESTIMATE
+
+
+# ⚠ Not data: what light crosses before reaching the green- and the blue-
+# sensitive layer when film is exposed through its base (redscale): the red
+# layer, then for blue also the green layer and the yellow filter layer. Set
+# by eye so a grey comes out red-orange, as redscale is described; UNSOURCED §37.
+REDSCALE_GREEN_DENSITY = 0.5
+REDSCALE_BLUE_DENSITY = 1.5
+
+
+def derived(B, rows):
+    """The looks built from a stock that exists, by a documented change to
+    which layer sees what (research/film-emulation.md §8)."""
+    portra, gold = rows["portra_400"], rows["gold_200"]
+    out = {
+        # LomoChrome Purple: green and blue-sensitive layers swap dyes.
+        "purple_swap (Portra 400 rows, green and blue layers swapped)": [portra[0], portra[2], portra[1]],
+        # LomoChrome Turquoise: red and blue swap.
+        "turquoise_swap (Portra 400 rows, red and blue layers swapped)": [portra[2], portra[1], portra[0]],
+        # Redscale: exposed through the base, blue reaches its layer last.
+        "redscale (Gold 200 rows, green and blue through the layers above them)":
+            [gold[0], gold[1] * 10.0 ** -REDSCALE_GREEN_DENSITY, gold[2] * 10.0 ** -REDSCALE_BLUE_DENSITY],
+        # Two-strip: a red and a green record; the green one prints both
+        # the green and the blue (the blue-green dye).
+        "two_strip (Portra 400 red and green rows, green twice)": [portra[0], portra[1], portra[1]],
+    }
+    for name, r in out.items():
+        print(f"// {name}\n{{" + ", ".join("{" + ", ".join(f"{v:.5f}f" for v in row) + "}" for row in r) + "},")
+
+
 def basis():
     """Columns: the light D65 reflects off the smoothest reflectance of each Rec.2020 primary."""
     shape = colour.SpectralShape(WL[0], WL[-1], 5)
@@ -205,21 +318,50 @@ def basis():
     return np.array(cols).T                                         # (n, 3)
 
 
+def light(kelvin):
+    """The design light the datasheets name: CIE daylight from 4000 K up, the
+    Planckian below (CIE 15:2004)."""
+    shape = colour.SpectralShape(WL[0], WL[-1], 5)
+    if kelvin < 4000:
+        return colour.sd_blackbody(kelvin, shape).values
+    xy = colour.temperature.CCT_to_xy_CIE_D(kelvin * 1.4388 / 1.4380)
+    return colour.sd_CIE_illuminant_D_series(xy).copy().align(shape).values
+
+
+def balance_check():
+    """What the shader's own-colour-balance switch approximates (FilmModel.cpp,
+    `balanced`): a grey's red over blue layer exposure under a light other than
+    the stock's own, integrated from the sheet's sensitivities.
+    apps/tests/tests_film.cpp holds the Rec.2020 von Kries result to these."""
+    for name, own, other in [("gold_200", 5500, 3200), ("vision3_500t", 3200, 5500)]:
+        S = np.array([sensitivity(p) for p in reversed(STOCKS[name])])
+        g = (S @ light(other)) / (S @ light(own))
+        print(f"// {name} at {other} K (made for {own} K): red/blue layer {g[0] / g[2]:.3f}")
+
+
 def main():
     B = basis()
     print("// Generated by tools/film-matrices.py. Rows: red-, green-, blue-sensitive layer;")
     print("// columns: Rec.2020 R, G, B. Each row sums to 1 (white exposes every layer equally).")
+    all_rows = {}
     for name, layers in STOCKS.items():
         M = np.array([sensitivity(p) @ B for p in reversed(layers)])
         M /= M.sum(axis=1, keepdims=True)
+        all_rows[name] = M
         rows = ", ".join("{" + ", ".join(f"{v:.5f}f" for v in row) + "}" for row in M)
         print(f"// {name}\n{{{rows}}},")
+    for name, layers in TUNGSTEN_WEDGE.items():
+        rows = ", ".join("{" + ", ".join(f"{v:.5f}f" for v in row) + "}" for row in wedge_rows(B, layers))
+        print(f"// {name} (wedge spectrogram, 2856 K divided out)\n{{{rows}}},")
+    derived(B, all_rows)
     rows = ", ".join("{" + ", ".join(f"{v:.5f}f" for v in row) + "}" for row in eir_rows(B))
     print(f"// ektachrome_eir (IR, red, green layer)\n{{{rows}}},")
     for name, points in MONO.items():
         w = sensitivity(points) @ B
         w /= w.sum()
         print(f"// {name} (one layer): " + ", ".join(f"{v:.5f}f" for v in w))
+    print("// aviphot_400s behind 720 nm (one layer): " + ", ".join(f"{v:.5f}f" for v in ir_mono_row()))
+    balance_check()
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
-# Film emulation: the Film tab's twenty stocks
+# Film emulation: the Film tab's stocks
 
 **Status:** built 2026-12-18. `engine/shaders/film.slang` (`filmEmulate`) and `film_halo_down.slang`, nodes `film` and `film:halo …` between `develop:linear` and `grade + vignette`; the tables in `engine/src/pipe/FilmStocks.h`, the host half and its CPU reference in `FilmModel.cpp`, the wiring in `DevelopFilm.cpp`; the Film tab (`shell/Slices/Develop/FilmPanel.cs`); `filmStock`, `filmAmount`, `filmHalation`, `filmGlow` and `filmFog` in the sidecar; Glow and Fog's node `film:glow + fog` (`film_glow_fog.slang`) and its chain, §6.
-The constants this page does not source are registered in [UNSOURCED.md §35 and §36](UNSOURCED.md).
+The constants this page does not source are registered in [UNSOURCED.md §35, §36 and §37](UNSOURCED.md). Sixteen stocks, film's own colour balance (§7) and the derived looks (§8) were added 2026-12-19; their curves are in `FilmCurvesExotic.h`.
 
 ## 1. What is modelled, and what is not
 
@@ -42,10 +42,25 @@ Every curve was read by eye from the manufacturer's printed graphs on 2026-12-18
 | Infrared (estimated) | Kodak Ektachrome Professional Infrared EIR | Eastman Kodak, TI-2323, September 2005: characteristic curves (AR-5, Status A), spectral sensitivity to 900 nm, MTF; rms 17. ⚠ Its infrared exposure is estimated, §3 |
 | Newsreel 250 | Eastman Double-X 5222/7222 | Eastman Kodak, H-1-5222, March 2022: sensitometric curve (D-96 6½ min, gamma 0.66), spectral sensitivity, MTF; rms 14; grey base, density 0.20 (the 2003 edition) |
 | Mono 3200 | Kodak Professional T-Max P3200 | Kodak Alaris, F-4001, April 2019: characteristic curve (T-MAX Developer 12 min, the EI 3200 time), spectral sensitivity, MTF; rms 18 |
+| Aerial Slide | Kodak Aerochrome III MS 2427 | Eastman Kodak, AS-2569, November 2005: characteristic curves (daylight, AR-5, Status A), spectral sensitivity (E.N.D. 1.0), MTF; rms 13; EAFS 32 |
+| Aerial Negative | Kodak Aerocolor III 2444 | Eastman Kodak, AS-116, November 2005: characteristic curves (daylight, C-41 5'15", maximum contrast, Status M), spectral sensitivity, MTF; rms 16; unmasked |
+| Aerial Negative IV | Kodak Aerocolor IV 2460 | Eastman Kodak, AS-2652, October 2009: as 2444; rms 15.5 |
+| Vivid Cine 160T | Fujifilm Eterna Vivid 160 | Fujifilm, KB-0701E, 2007: characteristic curves (3200 K, ECN-2, Status M, camera stops), relative spectral sensitivity, contrast transfer function; rms 3.5 |
+| Cine Slide 100 | Kodak Ektachrome 100D 5285 | Eastman Kodak, H-1-5285, January 2000 (the February 2010 edition agrees to 0.003 D): characteristic curves (daylight, E-6, Status A, camera stops), spectral sensitivity, MTF; rms about 12 off its granularity graph |
+| Classic Cine 500T | Eastman EXR 500T 5298 | Eastman Kodak, TI2082, October 1993: characteristic curves (3200 K, ECN-2, Status M), spectral sensitivity, MTF; raster; rms about 16 off its granularity graph |
+| Cinema Print, Premier Print | Kodak Vision3 250D printed on Vision 2383 / Vision Premier 2393 | Eastman Kodak, H-1-2383t, July 2015 and H-1-2393t, September 1998: characteristic curves (printer tungsten, ECP-2, Status A), LAD Status A 1.09, 1.06, 1.03; §8 |
+| Wild Colour 200 | Harman Phoenix 200 | Harman technology, technical information, September 2024: characteristic curve (C-41, relative log exposure), wedge spectrogram to 2856 K; raster; no MTF, no granularity |
+| Mono Slide 200 | Agfa Scala 200x | Agfa-Gevaert, *The Black & White Manual*, 5EJKT 0094 (about 2001–04), p. 11: density curve (Scala process), spectral sensitivity, MTF; rms 11 |
+| Infrared Mono 400 | Rollei Infrared 400, from Agfa Aviphot Pan 400S | Agfa-Gevaert, Aviphot Pan 400S data sheet, January 2006: characteristic curve (G 74 c, 42 s), absolute spectral sensitivity to 818 nm, MTF; rms 14 (50 µm). Rollei's own sheet (R210701, July 2021) has no graphs |
+| Purple Swap, Turquoise Swap, Cross-Processed, Redscale, Two-Strip Colour | a published stock with one documented change | §8 |
 
 The thirteen added on 2026-12-18 were not read by eye: every graph but two was vector artwork in its PDF, sampled from the paths and calibrated on the gridlines (about ±0.01 density); Double-X's and T-Max P3200's were read from 600 dpi renders (±0.02). Fujifilm's sheets carry only a print code, not a date.
 
+**Asked for 2026-12-19 and left out.** WOLFEN NC500: its sheet prints the characteristic curves (C-41, relative axis) but no spectral sensitivity, so it would have no matrix. Harman Phoenix II: spectral sensitivity only, no characteristic curve. Ilford SFX 200: a wedge spectrogram and no characteristic curve. Kodak Aerochrome III Infrared 1443: only its row in AS-57 (April 2006: ISO A 40 behind a No. 12, rms 23), no curves. Rollei Infrared's own sheet has no graphs, so the stock is built from Aviphot Pan 400S, the emulsion it is reputed to be (matching 160 lp/mm, ~750 nm, clear polyester). LomoChrome Metropolis (a desaturated look with no documented mechanism) and expired film (no published ageing data) would be invention. Kodak's EIR was already in as Infrared (estimated). The digitising notes for every sheet were made in a scratch folder and are not kept; the tables in the headers are their result.
+
 **Asked for and left out.** Kodak Aerochrome III Infrared 1443: no datasheet could be obtained; Kodak's EIR, its 35 mm false-colour Ektachrome sibling, stands in, with its own sheet. Kodak ColorPlus 200: no datasheet found. Fujifilm Eterna 250D: the Motion Picture Film Manual (KB-0707E) prints its curves on a relative axis and no spectral sensitivity or granularity, so it has no matrix and no grain. Ilford HP5 Plus and Delta 3200: Harman's sheets print relative exposure axes and no granularity at all. Vision3 50D: 250D was read instead. CineStill 800T is the existing Cine 800T Glow.
+
+**Mid-grey on the 2026-12-19 stocks.** Aerial speeds (EAFS, ISO A) are not ISO speeds and Vivid 160 and Phoenix 200 print relative axes, so mid-grey sits at ISO 5800's speed point (green at Dmin + 0.15) plus the 1.26 below; slides at D 1.02 on green; Ektachrome 100D's camera stops are placed with N at log H −1.00, the ISO 2240 speed point for EI 100.
 
 **Fujifilm's mid-grey.** Each Fuji sheet's §13 gives the red density an 18 % grey card should read; mid-grey is placed there on the red curve (−1.63 for Superia 400, −2.06 for Superia 1600). Pro 400H gives none and uses the ISO formula. The slides use D = 1.02 on green, as Slide 50 does; the infrared film, where the three densities average 1.0.
 
@@ -68,7 +83,7 @@ For a scene-linear Rec.2020 pixel c (white balance already applied):
     out_k = 0.18 · 10^(1.3 · d_k + q · max(d_k, 0)²)           slide: projected, clear film at +4 stops
     out   = c + (film − c) · amount
 
-- **M, the exposure matrix**, comes from `tools/film-matrices.py`: each Rec.2020 primary is turned into the smoothest reflectance whose colour it is (Burns, "Numerical methods for smoothest reflectance reconstruction", *Color Research & Application* 45(1), pp. 8–21, 2020: LLSS, which is linear, so three primaries span every colour), lit by D65 and weighted by the layer's datasheet sensitivity. Rows are scaled so white exposes every layer equally: the Temperature slider stays the photographer's, and a tungsten stock does not turn daylight blue behind its back. That is the one place a tungsten stock departs from a camera loaded with it, which would need an 80A filter in daylight.
+- **M, the exposure matrix**, comes from `tools/film-matrices.py`: each Rec.2020 primary is turned into the smoothest reflectance whose colour it is (Burns, "Numerical methods for smoothest reflectance reconstruction", *Color Research & Application* 45(1), pp. 8–21, 2020: LLSS, which is linear, so three primaries span every colour), lit by D65 and weighted by the layer's datasheet sensitivity. Rows are scaled so white exposes every layer equally: the Temperature slider stays the photographer's, and a tungsten stock does not turn daylight blue behind its back. That is the one place a tungsten stock departs from a camera loaded with it, which would need an 80A filter in daylight, unless film's own colour balance is on (§7).
 - **The curve.** The datasheet points are joined by a monotone cubic (Fritsch and Carlson, "Monotone piecewise cubic interpolation", *SIAM J. Numer. Anal.* 17(2), pp. 238–246, 1980), so the curve never wiggles between the read points. It is tabulated at 256 points over mid-grey −4 to +3 log10 units and read linearly. Below the first printed point the film is at base plus fog; above the last a negative rolls off with a soft exponential shoulder and a slide stays clear (both registered).
 - **Normalised by the layer's own gradient** γ_k at mid-grey, so a layer's contrast is relative to its neighbours' and the three meet at mid-grey: grey stays grey at every exposure the datasheet covers, and the stock's colour comes from where the curves part, as it does on film. Mid-grey in is 0.18 out for every stock, so Exposure means the same with film on. Mid-grey sits exactly on a table entry, so a kink in the printed curve near it cannot pull it off neutral.
 - **The stock's own contrast.** Each layer's table is divided by that layer's gradient at mid-grey, as a scanner calibrated to the film sets each channel's gain, and multiplied by the stock's green gradient over its reference's: Portra 400 for a negative and black and white, Velvia 50 for a slide. A scan or print of fixed contrast passes the film's contrast through, since a system's gamma is the product of its stages' (Hunt 2004, on tone reproduction). Before 2026-12-18 every stock had unit contrast at mid-grey, so a negative's look was little more than its matrix; now Superia 1600 is 1.31 and Eterna-like soft stocks would be below one. The references are unchanged.
@@ -93,6 +108,7 @@ Region renders (the zoomed view's fast path) refuse a frame with film, because h
 - Cine 800T Glow puts red round a point light, more than twice its blue and more than the backed Cine 500T; Slide 50's clear film is 2.88 (+4 stops) and its shadows are deeper than a negative's; Mono 400 turns every colour grey.
 - The kernel on a GPU matches the CPU reference to 0.5 %, with and without halation.
 - The graph: no stock runs no film node and gives the same bytes; a stock without halation runs no halo node; with halation the ring round a light warms; back to no stock is byte-identical.
+- Own colour balance (§7): every stock under its own design light is the stock with the switch off; Golden 200 at 3200 K and Cine 500T at 5500 K are tinted within 15 % of the spectral integral; on a GPU the switch changes a tungsten stock's render and off is the stock to the byte; the facade reads any non-zero as on. Redscale's grey is red-orange; every other stock's is neutral.
 - The shell selftest (`SelfTest.Film.cs`): picking a stock renders through it and sets its grain in one undo step, Strength 0 brings the colour back, None takes the stock's grain away, Reset clears it.
 
 ## 6. Glow and Fog: the optics in front of the film
@@ -113,3 +129,46 @@ Two sliders under the stock list, 0 to 1, that act with or without a stock. Both
 - **Tested** (`testFilmGlowFogGpu`): at 0 with no stock the nodes do not run and the bytes are the same; Glow and Fog leave a flat field to two display codes (the chain is half floats); Glow brightens a lamp's surround without brightening the lamp; a grey ramp stays in order under both, its black lifted and its range narrowed; region renders refuse both; and Strength 0 → another stock → Strength 1 renders the same bytes as that stock applied fresh (the table used to be skipped at Strength 0, so the new stock's matrix read the old stock's curves).
 
 **Halation, checked against this section's rule:** `film.slang` adds halation to each layer's exposure, (E + a·M·blur(c)) / (1 + a), before the log and the curve, as §3 says. It is a fraction of exposure, spread by a Gaussian and normalised so a flat field is unchanged, and it only reaches the red and green layers. A white sign in daylight on Cine 800T Glow therefore gets a red rim from the same arithmetic that makes a lamp's halo; how strong that rim is depends on `halation` = 0.35, which is unsourced (§35).
+
+## 7. Film's own colour balance, and why Golden 200 read teal
+
+**The teal, measured** on `_PIC8095.ARW` (a sunlit sky and trees, camera WB Daylight), by switching parts of the model off in a scratch build and taking mean display RGB of the sky, the whole frame and a shadowed patch of foliage:
+
+| Golden 200 | sky hue | frame hue | shadow foliage hue |
+|---|---|---|---|
+| No film | 216° | 208° | 128° |
+| curves only (identity matrix, no interimage, no Glow/Fog) | 211° | 201° | 112° |
+| + the exposure matrix | 199° | 189° | 131° |
+| + interimage | 199° | 189° | 131° (saturation 0.09 → 0.10) |
+| + the stock's Glow 0.35 and Fog 0.15 | 199° | 190° | 169° |
+
+- **The matrix** turns the sky from blue to cyan. That is the sheet: Gold 200's green-sensitive layer has a secondary blue response (log 0.9–1.25 from 400 to 480 nm against a 2.24 peak), re-read from E-7022 (June 2023) on 2026-12-19 and unchanged. Integrating the sheet's sensitivities against the ColorChecker's measured "blue sky" spectrum under D65 gives the green layer 10 % more exposure and the red 12 % less than the patch's Rec.2020 values: the film's own sky is cyan. Not a reading error.
+- **Fog** lit by a blue sky lifts the shadows with sky light, which is what made the whole frame read teal. Golden 200's Fog is now 0.
+- **Interimage** barely matters (a 0.01 saturation change). The curves alone lean yellow off mid-grey (blue 13 % low at ±1 stop), which is Gold's warmth.
+- **What the matrix cannot carry.** For real reflectances the LLSS matrix under-predicts the red layer: skin by 9 %, the ColorChecker red by 34 % (its reflectance climbs past 600 nm, where the red layer still sees and a smooth reflectance does not). A white-preserving least-squares fit on the 24 patches (Finlayson and Drew, "White-point preserving color correction", CIC 1997), tested on a second set, improved the mean error only from 0.031 to 0.025 log and left skin 13 % short. That is metamerism a RAW cannot resolve; the matrix stays.
+- **Row normalisation** (white exposes each layer alike) is the other reason every stock looked neutral: it white-balances the film to the photographer's white, which film does not do.
+
+**Film's own colour balance** (`filmBalance`, the Film tab's switch). Film does not white-balance: a daylight stock under tungsten goes orange and a tungsten stock in daylight blue, unless a filter corrects it. With the switch on, each exposure row k becomes
+
+    M'_kj = M_kj · s_j · (Σ_j M_kj) / (M_k · d)
+
+where s is the Rec.2020 white of the photograph's **as-shot** white balance (the camera's estimate of the light; Orion's `asShot_`, on its white-balance locus) and d the white of the stock's design light (`designK`: 5500 K on the daylight locus, 3200 K on the Planckian for the tungsten stocks). Under its own design light a stock is exactly the stock with the switch off. The as-shot light, not the Temperature slider, is the scene's: with the slider the film's cast would cancel against the photographer's correction and the slider would do nothing. The slider still works on top, as a filter on the lens would. This is von Kries scaling (each channel scaled by the light's white) done in Rec.2020 rather than in the film's own sensitivities; against the spectral integral of the sheets' curves under CIE illuminants (`tools/film-matrices.py`, `balance_check`) it is within 10 % (Golden 200 at 3200 K: red over blue 2.89 against 3.19); the test allows 15 %.
+
+- **Default.** A stock picked onto a photograph without one turns the switch on; switching between stocks keeps it. On is how film behaves, and it is what makes Cine 500T and Vivid Cine 160T differ from the daylight stocks: in daylight they go blue, as CineStill users see without an 85 filter, and under the night sample's tungsten light the daylight stocks go orange. A daylight stock in daylight barely moves, so the common case is unchanged.
+- **Old sidecars.** `filmBalance` is absent from every sidecar written before it, and absent reads 0: they render exactly as before (the graph test holds off to the byte).
+- **Golden 200 on the daylight sample** moves little with the switch (its design light is close to the as-shot light), so the switch is not what fixes its teal; Fog 0 and nothing else is.
+
+## 8. The derived looks
+
+Each is a published stock with one documented change to which layer sees what, built by `tools/film-matrices.py` (rows) and `tools/film-curves.py` (curves). None has a datasheet of its own, and each is registered in UNSOURCED §37.
+
+| Look | Built as | What is published |
+|---|---|---|
+| Cinema Print, Premier Print | scene → Vision3 250D → printed onto 2383 / 2393 → projected. Print log exposure = c − D_neg per layer, c set so mid-grey prints at the sheet's LAD; read as a slide, since a print is projected in a dark surround as a slide is | both curves, the LAD (H-1-2383t p. 3); Status M as an approximation to printing density (ISO 5-3) |
+| Cross-Processed | E-6 slide in C-41: dye forms where the first developer would have made silver, so D = D_max − D_slide on a clear base; scanned as a negative | E100's curves (James, *The Theory of the Photographic Process*, 1977, on the reversal process) |
+| Purple Swap | Portra 400 with the green- and blue-sensitive layers' dyes exchanged: greens go purple, blues green, yellows pink, reds stay | LomoChrome Purple's colour swaps as Lomography describes them (2013, 2019 relaunch) |
+| Turquoise Swap | red and blue exchanged: blue skies go gold, warm tones turquoise | LomoChrome Turquoise as Lomography describes it (2014, 2021 relaunch) |
+| Redscale | Gold 200 exposed through its base: red layer first, green behind it, blue last behind the yellow filter layer | the layer order; the losses are guesses |
+| Two-Strip Colour | a red and a green record on a black-and-white negative, the green record printing both green and blue (the blue-green dye) | Kalmus, "Technicolor Adventures in Cinemaland", *J. SMPE* 31, December 1938 |
+
+**Compared with the infrared stock the developer disliked.** None of the new stocks is a false-colour infrared film (Aerochrome 1443 has no curves), so none replaces Infrared (estimated). Infrared Mono 400 uses the same near-infrared estimate at full weight: leaves white, deep blue sky dark, as in the ~530 real Rollei Infrared scans of the *digitalfilm* set (test data, not shipped); a pale hazy sky stays mid-grey and saturated reds go black, which real infrared film does not do.

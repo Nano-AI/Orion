@@ -309,6 +309,11 @@ struct Adjustments {
     float filmHalation = 1.0f;
     float filmGlow     = 0.0f;
     float filmFog      = 0.0f;
+    /// The stock's own colour balance: 1 exposes it to the as-shot light
+    /// relative to the light it was made for (its `designK`), as film in the
+    /// camera would be; 0 exposes every stock to a neutral white, as before
+    /// this existed. research/film-emulation.md §7.
+    int   filmBalance  = 0;
 
     // ── Local adjustments (M4) ────────────────────────────────────────────
     //

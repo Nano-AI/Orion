@@ -285,6 +285,10 @@ typedef struct OrionAdjustments {
     float film_halation;   /* 0..3                       */
     float film_glow;       /* 0..1                       */
     float film_fog;        /* 0..1                       */
+    /* 1: the stock sees the as-shot light relative to the light it was made
+     * for (daylight or tungsten), so a tungsten stock in daylight goes blue.
+     * 0: every stock sees a neutral white. research/film-emulation.md §7. */
+    int   film_balance;    /* 0 or 1                     */
 
     /* The mask group: components folded left in listed order into one coverage,
      * and the local adjustment applied once through it — never twice because two

@@ -102,7 +102,8 @@ void DevelopPipeline::applyFilm(const Adjustments& adj, const ApplyContext& ctx)
     // Off pushes nothing, so off to on pushes everything: the table and the
     // halation were last written for whatever stock was on before, if any.
     const bool wasOn = film::stock(was.filmStock) != nullptr && was.filmAmount > 0.0f;
-    const bool stockMoved = ctx.first || adj.filmStock != was.filmStock || (on && !wasOn);
+    const bool stockMoved = ctx.first || adj.filmStock != was.filmStock || (on && !wasOn) ||
+                            adj.filmBalance != was.filmBalance;
     const bool haloMoved = stockMoved || adj.filmHalation != was.filmHalation;
     if (!haloMoved && adj.filmAmount == was.filmAmount) return;
     const float halation = on ? stock->halation * std::max(adj.filmHalation, 0.0f) : 0.0f;
@@ -131,10 +132,11 @@ void DevelopPipeline::applyFilm(const Adjustments& adj, const ApplyContext& ctx)
     }
 
     params::Film f{};
+    const film::Stock seen = adj.filmBalance ? film::balanced(*stock, asShot_) : *stock;
     for (int c = 0; c < 3; ++c) {
-        f.m0[c] = stock->exposure[0][c];
-        f.m1[c] = stock->exposure[1][c];
-        f.m2[c] = stock->exposure[2][c];
+        f.m0[c] = seen.exposure[0][c];
+        f.m1[c] = seen.exposure[1][c];
+        f.m2[c] = seen.exposure[2][c];
         f.scan[c] = table.scan[c];
     }
     f.halo[0] = halation;

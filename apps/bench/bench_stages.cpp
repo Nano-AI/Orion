@@ -340,7 +340,8 @@ bool stages(const std::string& path, const std::string& outDir, bool demo) {
 }
 
 /// orion-bench --film: one RAW through every film stock, as the Film tab sets
-/// it (the stock and its grain, on the app's default look). Writes a preview
+/// it (the stock, its grain and its own colour balance, at the as-shot white
+/// balance, on the app's default look). Writes a preview
 /// and a 1:1 crop of the brightest region (where halation shows) per stock,
 /// plus film.js for docs/film-demo.
 bool filmDemo(const std::string& path, const std::string& outDir) {
@@ -355,7 +356,7 @@ bool filmDemo(const std::string& path, const std::string& outDir) {
                      "\", camera: \"" + jsonEscape(img.camera) + "\",\n  stocks: [\n";
     float cx = 0.5f, cy = 0.5f;
     // Every stock as the tab sets it, then Glow and Fog at 1 on their own.
-    struct Look { int stock; float glow, fog; std::string label; };
+    struct Look { int stock; float glow, fog; std::string label; int balance = 1; };
     std::vector<Look> looks;
     for (int s = 0; s <= film::kStockCount; ++s)
         looks.push_back({s, film::stock(s) ? film::stock(s)->glow : 0.0f, film::stock(s) ? film::stock(s)->fog : 0.0f, ""});
@@ -364,12 +365,16 @@ bool filmDemo(const std::string& path, const std::string& outDir) {
     looks.push_back({1, 1.0f, 0.0f, "Portrait 400 · glow 1"});
     looks.push_back({1, 0.0f, 1.0f, "Portrait 400 · fog 1"});
     looks.push_back({4, 1.0f, 1.0f, "Cine 800T Glow · glow 1 + fog 1"});
+    looks.push_back({9, film::kStocks[8].glow, film::kStocks[8].fog, "Golden 200 · own balance off", 0});
+    looks.push_back({3, 0.0f, 0.0f, "Cine 500T · own balance off", 0});
     for (std::size_t li = 0; li < looks.size(); ++li) {
         const Look& look = looks[li];
         const int s = look.stock;
         orion::pipe::Adjustments a;
         a.contrast = 1.45f;  // the shell's default (DevelopJson.cs)
+        a.wb = d.asShotWhiteBalance();
         a.filmStock = s;
+        a.filmBalance = look.balance;
         a.filmGlow = look.glow;
         a.filmFog = look.fog;
         const auto* st = film::stock(s);

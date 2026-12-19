@@ -60,11 +60,14 @@ void testFilmModel() {
         const film::Stock& s = *film::stock(i);
         const std::string name = s.name;
         const film::Derived t = film::derive(s);
+        // Redscale's green and blue layers are exposed through the layers
+        // above them on purpose (§8): its grey is red-orange, checked below.
+        const bool redscale = name == "Redscale";
 
         double rowErr = 0;
         for (const auto& row : s.exposure)
             rowErr = std::max(rowErr, std::abs(double(row[0] + row[1] + row[2]) - 1.0));
-        report(rowErr < 1e-3, name + ": every exposure row sums to 1, so white exposes each layer alike",
+        report(redscale || rowErr < 1e-3, name + ": every exposure row sums to 1, so white exposes each layer alike",
                std::to_string(rowErr));
         report(s.midLogH - 0.5f > s.curve->p[0].logH && s.midLogH + 0.5f < s.curve->p[s.curve->count - 1].logH,
                name + ": mid-grey, and half a log unit either side, sits on the printed curve");
@@ -77,9 +80,10 @@ void testFilmModel() {
 
         const float grey[3] = {film::kMidGrey, film::kMidGrey, film::kMidGrey};
         const auto mid = film::reference(s, t, grey, grey, 1.0f, 1.0f);
-        report(std::abs(mid[0] - 0.18f) < 1e-4f && std::abs(mid[1] - 0.18f) < 1e-4f &&
-                   std::abs(mid[2] - 0.18f) < 1e-4f,
-               name + ": mid-grey comes out mid-grey, neutral",
+        report(redscale ? mid[0] > 2.0f * mid[1] && mid[1] > mid[2]
+                        : std::abs(mid[0] - 0.18f) < 1e-4f && std::abs(mid[1] - 0.18f) < 1e-4f &&
+                              std::abs(mid[2] - 0.18f) < 1e-4f,
+               name + (redscale ? ": mid-grey comes out red-orange" : ": mid-grey comes out mid-grey, neutral"),
                std::to_string(mid[0]) + " " + std::to_string(mid[1]) + " " + std::to_string(mid[2]));
 
         // A grey ramp only ever gets brighter, in every channel. ⚠ To within
@@ -220,10 +224,13 @@ void testFilmModel() {
         bool backed = true;
         for (int i = 1; i <= film::kStockCount; ++i) {
             const std::string name = film::stock(i)->name;
-            if (name != "Cine 800T Glow" && name != "Tungsten Slide" && name != "Newsreel 250")
+            if (name != "Cine 800T Glow" && name != "Tungsten Slide" && name != "Newsreel 250" &&
+                name != "Wild Colour 200")
                 backed &= film::stock(i)->halation == 0.0f;
         }
         report(backed, "every stock with an antihalation layer or rem-jet has no halation");
+        checkNear(film::stock(29)->halation, unbacked, 0.0005,
+                  "Wild Colour 200, \"limited antihalation\", has an unbacked base's");
         report(film::stock(19)->halation > 0.0f && film::stock(19)->halation < unbacked / 4.0,
                "Newsreel 250's grey base lets some back, far less than none");
     }
@@ -233,21 +240,32 @@ void testFilmModel() {
     // sheets give a Print Grain Index instead, bridged as 4 · PGI / 37.
     {
         constexpr float kGrainPerRms = 0.0012f;
-        const struct { const char* name; float rms; } kRms[] = {
+        // `from`: the stock whose curve the grain is measured on, when the
+        // stock's own curve is a print or a cross-process of it (§8); 0 is
+        // the stock itself. rms 0: none published, no grain set.
+        const struct { const char* name; float rms; int from = 0; } kRms[] = {
             {"Portrait 400", 4.0f}, {"Vivid 100", 4.0f * 25.0f / 37.0f}, {"Cine 500T", 6.5f},
             {"Cine 800T Glow", 6.5f}, {"Slide 50", 9.0f}, {"Tungsten Slide", 6.5f}, {"Mono 400", 17.0f},
             {"Portrait 800", 4.0f * 48.0f / 37.0f}, {"Golden 200", 4.0f * 44.0f / 37.0f},
             {"Everyday 400", 4.0f * 46.0f / 37.0f}, {"Street 400", 4.0f}, {"Night 1600", 7.0f},
             {"Pastel 400", 4.0f}, {"Heritage 64", 10.0f}, {"Clean Slide 100", 8.0f}, {"Pro Slide 100", 8.0f},
             {"Cine 250D", 6.5f}, {"Infrared (estimated)", 17.0f}, {"Newsreel 250", 14.0f}, {"Mono 3200", 18.0f},
+            {"Aerial Slide", 13.0f}, {"Aerial Negative", 16.0f}, {"Aerial Negative IV", 15.5f},
+            {"Vivid Cine 160T", 3.5f}, {"Cine Slide 100", 12.0f}, {"Classic Cine 500T", 16.0f},
+            {"Cinema Print", 6.5f, 17}, {"Premier Print", 6.5f, 17}, {"Wild Colour 200", 0.0f},
+            {"Mono Slide 200", 11.0f}, {"Infrared Mono 400", 14.0f}, {"Purple Swap", 4.0f},
+            {"Turquoise Swap", 4.0f}, {"Cross-Processed", 8.0f, 15}, {"Redscale", 4.0f * 44.0f / 37.0f},
+            {"Two-Strip Colour", 14.0f},
         };
         bool all = int(std::size(kRms)) == film::kStockCount;
         std::string off;
         for (int i = 1; i <= film::kStockCount && all; ++i) {
             const film::Stock& s = *film::stock(i);
-            const float g = std::abs(film::density(s, s.midLogH + 0.5f)[1] - film::density(s, s.midLogH - 0.5f)[1]);
+            const film::Stock& m = *film::stock(kRms[i - 1].from ? kRms[i - 1].from : i);
+            const float g = std::abs(film::density(m, m.midLogH + 0.5f)[1] - film::density(m, m.midLogH - 0.5f)[1]);
             const float want = kGrainPerRms * kRms[i - 1].rms / g;
-            if (std::string(kRms[i - 1].name) != s.name || std::abs(s.grainAmount / want - 1.0f) > 0.03f ||
+            const bool wrong = want > 0.0f ? std::abs(s.grainAmount / want - 1.0f) > 0.03f : s.grainAmount != 0.0f;
+            if (std::string(kRms[i - 1].name) != s.name || wrong ||
                 s.grainSize != 2.0f) {
                 all = false;
                 off = std::string(s.name) + " " + std::to_string(s.grainAmount) + " vs " + std::to_string(want);
@@ -267,6 +285,42 @@ void testFilmModel() {
                "leaf " + std::to_string(l[0]) + " " + std::to_string(l[1]) + " " + std::to_string(l[2]));
     }
 
+    // Own colour balance (§7). Under its own design light a stock is exactly
+    // the neutral stock: grey exposes every layer alike.
+    {
+        double worst = 0;
+        for (int i = 1; i <= film::kStockCount; ++i) {
+            const film::Stock& s = *film::stock(i);
+            const film::Stock b = film::balanced(s, {s.designK, s.designK >= 4000.0f ? orion::pipe::kDaylightTint : 0.0f});
+            for (int k = 0; k < 3; ++k) {
+                const auto& was = s.exposure[k];
+                const auto& row = b.exposure[k];
+                worst = std::max(worst, std::abs(double(row[0] + row[1] + row[2]) - double(was[0] + was[1] + was[2])));
+            }
+        }
+        report(worst < 1e-3, "every stock under its own design light sees grey as it does with the switch off",
+               std::to_string(worst));
+        // Elsewhere it is tinted as the datasheet's sensitivities say: the red
+        // over blue layer exposure of a grey, Rec.2020 von Kries against the
+        // spectral integral tools/film-matrices.py prints (D55 or 3200 K
+        // Planckian design light), within 15 %: scaling in Rec.2020 is an
+        // approximation, research/film-emulation.md §7.
+        const struct { int stock; float k; double spectral; } kTint[] = {
+            {9, 3200.0f, 3.188},   // Golden 200, a daylight stock under tungsten: orange
+            {3, 5500.0f, 0.318},   // Cine 500T, a tungsten stock in daylight: blue
+        };
+        for (const auto& c : kTint) {
+            const film::Stock b = film::balanced(*film::stock(c.stock), {c.k, c.k >= 4000.0f ? orion::pipe::kDaylightTint : 0.0f});
+            const double grey[3] = {b.exposure[0][0] + b.exposure[0][1] + b.exposure[0][2], 0,
+                                    b.exposure[2][0] + b.exposure[2][1] + b.exposure[2][2]};
+            const double ratio = grey[0] / grey[2];
+            report(std::abs(std::log(ratio / c.spectral)) < std::log(1.15),
+                   std::string(film::stock(c.stock)->name) + " at " + std::to_string(int(c.k)) +
+                       " K: red over blue layer within 15 % of the spectral integral",
+                   std::to_string(ratio) + " vs " + std::to_string(c.spectral));
+        }
+    }
+
     report(film::stock(0) == nullptr && film::stock(film::kStockCount + 1) == nullptr,
            "stock 0 is no film, and past the list is no film too");
 
@@ -280,7 +334,8 @@ void testFilmModel() {
            "orion_film_stock_name lists every stock by its table name, and \"\" outside 1..count");
     {
         const std::set<std::string> known = {"Colour negative", "Cinema", "Slide", "Black & white",
-                                              "Infrared & experimental"};
+                                              "Infrared & experimental", "Aerial & military", "Cinema print",
+                                              "Lomography & experimental"};
         bool grouped = std::string(orion_film_stock_category(0)).empty() &&
                        std::string(orion_film_stock_category(film::kStockCount + 1)).empty();
         std::string stray;
@@ -304,9 +359,10 @@ void testFilmModel() {
         in.film_halation = std::numeric_limits<float>::infinity();
         in.film_glow = std::numeric_limits<float>::quiet_NaN();
         in.film_fog = 7.0f;
+        in.film_balance = 5;
         orion::capi::filmFromC(in, out);
         report(out.filmStock == 0 && out.filmAmount == 1.0f && out.filmHalation == 1.0f && out.filmGlow == 0.0f &&
-                   out.filmFog == 1.0f,
+                   out.filmFog == 1.0f && out.filmBalance == 1,
                "an unknown stock reads as no film, a non-finite slider as its default, the rest clamp");
         in.film_stock = -1;
         orion::capi::filmFromC(in, out);
@@ -497,6 +553,19 @@ void testFilmGraphGpu() {
     report(glow(withGlow) > glow(noGlow) + 1.0,
            "and the light gets a red glow round it",
            std::to_string(glow(noGlow)) + " -> " + std::to_string(glow(withGlow)));
+
+    // Own colour balance: a tungsten stock under this frame's as-shot light
+    // renders differently, and switching it off again is the stock as it was.
+    cine.filmHalation = 0.0f;
+    cine.filmBalance = 1;
+    dev->apply(cine);
+    dev->render();
+    const auto balanced = frame();
+    cine.filmBalance = 0;
+    dev->apply(cine);
+    dev->render();
+    report(balanced != noGlow && frame() == noGlow,
+           "own colour balance changes the stock's rendering, and off is the stock as before, to the byte");
 
     cine.filmAmount = 0.0f;
     dev->apply(cine);
