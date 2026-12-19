@@ -42,6 +42,8 @@ set(ORION_SHADERS
     lens:lensCorrect
     color_grade:colorGrade
     film:filmEmulate
+    film:filmDensity
+    film_crystal:filmCrystal
     film_halo_down:filmHaloDown
     film_glow_fog:filmGlowFog
     sharpen:sharpen

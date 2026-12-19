@@ -45,7 +45,9 @@ add_library(orion_engine STATIC
     src/pipe/DevelopMask.cpp
     src/pipe/DevelopNeutral.cpp
     src/pipe/DevelopOutput.cpp
+    src/pipe/DevelopCrystal.cpp
     src/pipe/DevelopFilm.cpp
+    src/pipe/FilmGrain.cpp
     src/pipe/FilmModel.cpp
     src/pipe/DisplayCopy.cpp
     src/pipe/CubeLut.cpp

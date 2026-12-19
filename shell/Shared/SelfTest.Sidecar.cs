@@ -14,7 +14,7 @@ static partial class SelfTest {
     // The sidecar's keys, frozen from the Swift app's EditHistory.swift at #380 (GoldenChecks), the two black and white added since, and the six of film.
     static readonly string[] DevelopKeys = [
         "blackWhite", "blacks", "bwMix", "clarity", "contrast", "cropH", "cropW", "cropX", "cropY", "curve", "dehaze", "denoiseColor",
-        "denoiseDetail", "denoiseLuma", "denoiseNlm", "denoiseSmoothness", "exposureEv", "filmAmount", "filmBalance", "filmFog", "filmGlow", "filmHalation", "filmStock", "fusion", "gradeBalance",
+        "denoiseDetail", "denoiseLuma", "denoiseNlm", "denoiseSmoothness", "exposureEv", "filmAmount", "filmBalance", "filmFog", "filmGlow", "filmGrainMode", "filmHalation", "filmStock", "fusion", "gradeBalance",
         "gradeHighlight", "gradeMidtone", "gradeShadow", "grainAmount", "grainSize", "highlightRecovery",
         "highlights", "hueShift", "layers", "lensCaBlue", "lensCaRed", "lensChoice", "lensDistortion", "lensVignette",
         "localTintAxis", "lumShift", "lutStrength", "maskComponents", "maskRefine", "maskSpace", "perspectiveAspect",

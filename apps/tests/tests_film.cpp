@@ -439,7 +439,8 @@ void testFilmKernelGpu() {
             f.reversalContrast = film::kReversalContrast;
 
             orion::gpu::CommandBuffer cb(*device);
-            cb.dispatch(*kernel, {src.get(), halo.get(), lut.get(), dst.get()}, &f, sizeof f, kW, kH);
+            // The fourth is the crystal plate, unread with `crystal` 0.
+            cb.dispatch(*kernel, {src.get(), halo.get(), lut.get(), halo.get(), dst.get()}, &f, sizeof f, kW, kH);
             cb.commitAndWait();
             std::vector<__fp16> out(std::size_t(kW) * 4);
             dst->download(out.data(), std::size_t(kW) * 4 * sizeof(__fp16));

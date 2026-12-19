@@ -29,7 +29,7 @@ public static class DevelopJson {
          "curve":{"master":[{"x":0,"y":0},{"x":1,"y":1}],"red":[{"x":0,"y":0},{"x":1,"y":1}],
                   "green":[{"x":0,"y":0},{"x":1,"y":1}],"blue":[{"x":0,"y":0},{"x":1,"y":1}]},
          "hueShift":[0,0,0,0,0,0,0,0],"satShift":[0,0,0,0,0,0,0,0],"lumShift":[0,0,0,0,0,0,0,0],
-         "blackWhite":0,"bwMix":[0,0,0,0,0,0,0,0],"filmStock":0,"filmAmount":1,"filmHalation":1,"filmGlow":0,"filmFog":0,"filmBalance":0}
+         "blackWhite":0,"bwMix":[0,0,0,0,0,0,0,0],"filmStock":0,"filmAmount":1,"filmHalation":1,"filmGlow":0,"filmFog":0,"filmBalance":0,"filmGrainMode":0}
         """;
 
     /// LocalAdjustState() and MaskComponentState(), in declaration order.
@@ -46,7 +46,7 @@ public static class DevelopJson {
     static readonly string[] SpotKeys = ["destX", "destY", "srcX", "srcY", "radius", "feather", "heal"];
     static readonly string[] MaskStrings = ["matteId", "matteSource", "name"];   // String?, omitted when nil
     /// DevelopState's Int32 fields; every other number is a Float.
-    public static readonly HashSet<string> IntKeys = ["process", "rotateQuarters", "maskSpace", "localTintAxis", "blackWhite", "filmStock", "filmBalance"];
+    public static readonly HashSet<string> IntKeys = ["process", "rotateQuarters", "maskSpace", "localTintAxis", "blackWhite", "filmStock", "filmBalance", "filmGrainMode"];
     /// DevelopState's keys. Anything else in a sidecar is a newer build's, carried through a save untouched.
     public static readonly HashSet<string> Known = Defaults().Select(p => p.Key).ToHashSet();
     /// Read, never written (the decoder's legacy cases): these are not a newer build's and are dropped on save, as Swift drops them.

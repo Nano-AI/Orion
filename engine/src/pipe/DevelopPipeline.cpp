@@ -70,7 +70,9 @@ DevelopPipeline::DevelopPipeline(gpu::Device& device, const std::string& shaderD
     //
     // The final output and the source are pinned structurally by `Pipeline`
     // itself and are deliberately not repeated here.
-    pipeline_.setPinned({nFuseProxy_, nPeak_, nHueSat_, nRgb_, nHighlights_, nHlFill_});
+    // `film:density` is read by crystal grain's tiles, between renders
+    // (DevelopCrystal.cpp); it is off unless they will read it.
+    pipeline_.setPinned({nFuseProxy_, nPeak_, nHueSat_, nRgb_, nHighlights_, nHlFill_, nFilmDensity_});
 
     // ⚠ **The levels of clarity, denoise and texture (#406).** Each chain
     // reruns whole whenever any of it is dirty, except a strength move that
@@ -526,7 +528,11 @@ DevelopPipeline::contextFor(const Adjustments& adj) {
 /// reordering this list is a picture change, not a tidy-up.
 ///
 /// `lastAdj_` stays last, because every stage reads it.
-void DevelopPipeline::apply(const Adjustments& adj) {
+void DevelopPipeline::apply(const Adjustments& given) {
+    // Rendered crystal grain replaces the grain node's (DevelopCrystal.cpp).
+    userAdj_ = given;
+    Adjustments adj = given;
+    if (crystal_ == Crystal::Ready) adj.grainAmount = 0.0f;
     const ApplyContext ctx = contextFor(adj);
 
     applyWhiteBalance(adj, ctx);
@@ -550,6 +556,7 @@ void DevelopPipeline::apply(const Adjustments& adj) {
 
     lastAdj_ = adj;
     primed_  = true;
+    if (crystalStale()) dropCrystal();
 }
 
 void DevelopPipeline::releaseDevice(std::shared_ptr<const void> source) noexcept {
@@ -557,6 +564,9 @@ void DevelopPipeline::releaseDevice(std::shared_ptr<const void> source) noexcept
     try {
         releaseBrushAccum();
         pipeline_.shareAux(auxGrainPlate_, nullptr);
+        // The density it was rendered from is gone with the outputs: so is the plate.
+        dropCrystal();
+        if (pipeline_.auxWidth(auxCrystal_) > 1) pipeline_.resizeAux(auxCrystal_, 1, 1);
     } catch (...) {}   // a 1x1 refused: the next render meets the same card and says so
     if (source) {
         parkedSource_ = std::move(source);
@@ -619,6 +629,8 @@ std::string DevelopPipeline::failedEffect() const {
 }
 
 double DevelopPipeline::render(bool wait) {
+    // A plate rendered from a density that has moved since is not this edit's.
+    if (crystalStale()) dropCrystal();
     // A is a reduction over the whole frame, so it cannot be a node, and every
     // node downstream of it needs it before it runs. When it is stale the graph
     // is rendered once to produce the pooled candidates, A is read back, and

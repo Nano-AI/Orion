@@ -24,6 +24,7 @@ public sealed class EngineModel : INotifyPropertyChanged {
     public EngineModel() {
         _source = new SessionCache(_list);
         Rendered += ArmIdleTrim;
+        CrystalGrain.Watch(this);
     }
 
     /// How long the photo on screen goes without a render before its engine gives back
@@ -435,6 +436,11 @@ public sealed class EngineModel : INotifyPropertyChanged {
         if (graph == Graph.None && s.LastError.Contains(OutOfGpuMemory) && _source.Shed()) graph = s.Render(preview);
         if (view == null || Interacting) _previewRead = false;
         return Present(s, graph, graph == Graph.Region ? view : null, sw, rested: !Interacting);
+    }
+
+    /// The full graph's picture, rendered by something other than Render (CrystalGrain), shown as a rest render.
+    internal void ShowFull() {
+        if (_session is { } s) Present(s, Graph.Full, null, Stopwatch.StartNew(), rested: true);
     }
 
     /// The region render, for a test to make fail (selftest FailedRenderChecks): a GPU fault is not to be had on demand.

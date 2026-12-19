@@ -27,6 +27,7 @@ void orion::capi::filmFromC(const OrionAdjustments& in, orion::pipe::Adjustments
     out.filmGlow = finite(in.film_glow, 0.0f, 1.0f, 0.0f);
     out.filmFog = finite(in.film_fog, 0.0f, 1.0f, 0.0f);
     out.filmBalance = in.film_balance != 0 ? 1 : 0;
+    out.filmGrainMode = in.film_grain_mode == 1 ? 1 : 0;
 }
 
 int32_t orion_film_stock_count(void) {

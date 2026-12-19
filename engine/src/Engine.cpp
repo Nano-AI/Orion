@@ -141,6 +141,7 @@ void Engine::openDecoded(raw::DecodedImage decoded) {
         // failed open leaves the previously open image intact.
         auto next = std::make_unique<pipe::DevelopPipeline>(*device_, res::shaderDir(), image);
         next->graph().setReleaseEveryRender(headless_);
+        next->setCrystalAllowed(true);   // the full graph alone renders crystal grain
         if (headless_) {
             develop_ = std::move(next);
             preview_.reset();
@@ -222,6 +223,23 @@ bool Engine::setLensChoice(const std::string& makerModel) {
     lensChoice_ = makerModel;
     lensProfile_ = picked;
     return true;
+}
+
+float Engine::crystalStep(double budgetMs) {
+    if (!develop_) throw std::runtime_error("no image open");
+    const bool was = develop_->crystalReady();
+    if (was && develop_->stepCrystal(budgetMs) == 1.0f) return 2.0f;
+    float p = develop_->stepCrystal(budgetMs);
+    if (p == pipe::DevelopPipeline::kCrystalNeedsRender) {
+        render();
+        p = develop_->stepCrystal(budgetMs);
+        if (p == pipe::DevelopPipeline::kCrystalNeedsRender) p = pipe::DevelopPipeline::kCrystalOff;
+    }
+    if (!was && develop_->crystalReady()) {
+        fullCurrent_ = false;
+        render();
+    }
+    return p;
 }
 
 void Engine::setAdjustments(const pipe::Adjustments& adj) {
@@ -803,7 +821,8 @@ void Engine::exportImage(const std::string& path, const util::ExportOptions& opt
     // own dithered eight when it will not. Restored either way.
     WideOutputFor wide(*develop_, options.depth == util::BitDepth::Sixteen);
 
-    // Make sure what we write matches what is on screen.
+    // Crystal grain whole, then what we write matches what is on screen.
+    for (float p = crystalStep(1e9); p >= 0.0f && p < 1.0f;) p = crystalStep(1e9);   // 1 or 2: done
     renderForExport();
 
     // The orientation node's texture can be larger than the picture (it grows

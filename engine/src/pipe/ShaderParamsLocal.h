@@ -230,8 +230,12 @@ struct alignas(16) Film {
     float         blurSigma;
     std::uint32_t kind;
     float         reversalContrast;
+    std::uint32_t crystal;        // 1: the crystal plate is the density (DevelopCrystal.cpp)
+    std::uint32_t pad[3];
+    float         gamma[4];       // crystal only: FilmGrain.h's CrystalParams
+    float         floor[4];
 };
-static_assert(sizeof(Film) == 128);
+static_assert(sizeof(Film) == 176);
 
 /// The halation chain's box downsample. Mirrors FilmHaloDownParams in
 /// film_halo_down.slang; the layout of GuideDown, four channels wide.

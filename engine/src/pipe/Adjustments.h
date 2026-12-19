@@ -314,6 +314,10 @@ struct Adjustments {
     /// camera would be; 0 exposes every stock to a neutral white, as before
     /// this existed. research/film-emulation.md §7.
     int   filmBalance  = 0;
+    /// The stock's grain: 0 Standard, the grain node the stock sets; 1
+    /// Crystal, rendered grain by grain in the film's density
+    /// (research/film-grain-crystal.md), which replaces it once rendered.
+    int   filmGrainMode = 0;
 
     // ── Local adjustments (M4) ────────────────────────────────────────────
     //

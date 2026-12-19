@@ -16,6 +16,11 @@
 //   4. interimage: each layer pushed from the mean of the three
 //   5. scan: a negative inverted with its base removed; a slide read with the
 //      projection's extra contrast, clear film at the scanner's white
+//
+// Crystal grain (film_crystal.slang) reads steps 1-4 from `filmDensity` and
+// renders each layer's grains into the plate, as the share of each pixel they
+// leave clear; with `crystal` set, step 5 scans that through the scanner's
+// Gaussian (crystalDensity) in place of the developed density.
 
 struct FilmParams
 {
@@ -34,7 +39,29 @@ struct FilmParams
     float  blurSigma;   // pixels; under 0.3 the stock's softness is skipped
     uint   kind;        // 0 negative, 1 slide, 2 black-and-white
     float  reversalContrast;
+    uint   crystal;     // 1: the density is the crystal plate's
+    uint   pad0, pad1, pad2;
+    float4 gamma;       // crystal: per layer, net density per table unit
+    float4 floor;       // crystal: per layer, sign * d + floor is net density / gamma
 };
+
+/// The crystal plate's transmittance through the scan's aperture, a Gaussian of
+/// sigma 0.8 pixels (Newson et al. 2017, §4.4), back in the table's units.
+float3 crystalDensity(Texture2D<float4> plate, uint2 at, FilmParams p)
+{
+    const int2 hi = int2(p.size) - 1;
+    float3 t = float3(0.0f, 0.0f, 0.0f);
+    float total = 0.0f;
+    for (int dy = -2; dy <= 2; ++dy)
+        for (int dx = -2; dx <= 2; ++dx)
+        {
+            const float w = exp(-float(dx * dx + dy * dy) / (2.0f * 0.64f));
+            t += w * plate[clamp(int2(at) + int2(dx, dy), int2(0, 0), hi)].rgb;
+            total += w;
+        }
+    const float sign = p.kind == 1u ? -1.0f : 1.0f;
+    return sign * (-log10(t / total) / p.gamma.xyz - p.floor.xyz);
+}
 
 float3 haloAt(Texture2D<float4> halo, uint2 at, uint2 full, uint2 small)
 {
@@ -59,19 +86,11 @@ float lutAt(Texture2D<float4> lut, int layer, float logH, FilmParams p)
     return lerp(lut[int2(int(i0), 0)][layer], lut[int2(int(i0) + 1, 0)][layer], w);
 }
 
-[shader("compute")]
-[numthreads(16, 16, 1)]
-void filmEmulate(uint3 tid : SV_DispatchThreadID,
-                 uniform Texture2D<float4>   src,
-                 uniform Texture2D<float4>   halo,
-                 uniform Texture2D<float4>   lut,
-                 uniform RWTexture2D<float4> dst,
-                 uniform ConstantBuffer<FilmParams> p)
+/// Steps 1-4: each layer's developed density at `at`, in the table's units.
+float3 filmDeveloped(Texture2D<float4> src, Texture2D<float4> halo, Texture2D<float4> lut,
+                     uint2 at, FilmParams p)
 {
-    if (tid.x >= p.size.x || tid.y >= p.size.y) return;
-
-    const float4 here = src[tid.xy];
-    float3 c = here.rgb;
+    float3 c = src[at].rgb;
     if (p.blurSigma >= 0.3f)
     {
         const float w1 = exp(-0.5f / (p.blurSigma * p.blurSigma));
@@ -82,15 +101,15 @@ void filmEmulate(uint3 tid : SV_DispatchThreadID,
             for (int dx = -1; dx <= 1; ++dx)
             {
                 const float w = (dx == 0 ? 1.0f : w1) * (dy == 0 ? 1.0f : w1);
-                sum += w * src[clamp(int2(tid.xy) + int2(dx, dy), int2(0, 0), hi)].rgb;
+                sum += w * src[clamp(int2(at) + int2(dx, dy), int2(0, 0), hi)].rgb;
                 total += w;
             }
         c = sum / total;
     }
-    const float3 around = (p.haloSize.x > 0u) ? haloAt(halo, tid.xy, p.size, p.haloSize) : c;
+    const float3 around = (p.haloSize.x > 0u) ? haloAt(halo, at, p.size, p.haloSize) : c;
 
     const float3 rows[3] = { p.m0.xyz, p.m1.xyz, p.m2.xyz };
-    float d[3];
+    float3 d;
     for (int k = 0; k < 3; ++k)
     {
         const float e = dot(rows[k], c);
@@ -108,6 +127,26 @@ void filmEmulate(uint3 tid : SV_DispatchThreadID,
         const float mean = (d[0] + d[1] + d[2]) / 3.0f;
         for (int k = 0; k < 3; ++k) d[k] += p.interimage * (d[k] - mean);
     }
+    return d;
+}
+
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void filmEmulate(uint3 tid : SV_DispatchThreadID,
+                 uniform Texture2D<float4>   src,
+                 uniform Texture2D<float4>   halo,
+                 uniform Texture2D<float4>   lut,
+                 uniform Texture2D<float4>   plate,
+                 uniform RWTexture2D<float4> dst,
+                 uniform ConstantBuffer<FilmParams> p)
+{
+    if (tid.x >= p.size.x || tid.y >= p.size.y) return;
+
+    const float4 here = src[tid.xy];
+    // ⚠ This shape, not a ternary: Standard's bytes match the node before
+    // crystal grain existed only this way (the compiler's choice, measured).
+    float3 d = filmDeveloped(src, halo, lut, tid.xy, p);
+    if (p.crystal != 0u) d = crystalDensity(plate, tid.xy, p);
 
     float3 film;
     for (int k = 0; k < 3; ++k)
@@ -125,4 +164,18 @@ void filmEmulate(uint3 tid : SV_DispatchThreadID,
     }
 
     dst[tid.xy] = float4(lerp(here.rgb, film, p.amount), here.a);
+}
+
+/// Steps 1-4 alone, for crystal grain: the node `film:density`.
+[shader("compute")]
+[numthreads(16, 16, 1)]
+void filmDensity(uint3 tid : SV_DispatchThreadID,
+                 uniform Texture2D<float4>   src,
+                 uniform Texture2D<float4>   halo,
+                 uniform Texture2D<float4>   lut,
+                 uniform RWTexture2D<float4> dst,
+                 uniform ConstantBuffer<FilmParams> p)
+{
+    if (tid.x >= p.size.x || tid.y >= p.size.y) return;
+    dst[tid.xy] = float4(filmDeveloped(src, halo, lut, tid.xy, p), 0.0f);
 }

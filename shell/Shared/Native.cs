@@ -97,6 +97,10 @@ public static unsafe partial class Native {
     [LibraryImport(Lib)]
     public static partial int orion_engine_region_busy(nint engine, out int busy);
 
+    /// Crystal grain's tiles, for `budgetMs`; *progress -1 none, 0..1 the share done, 1 in the full picture.
+    [LibraryImport(Lib)]
+    public static partial int orion_engine_film_crystal_step(nint engine, float budgetMs, out float progress);
+
     /// The preview graph's picture region; nonzero status when there is no preview graph.
     [LibraryImport(Lib)]
     public static partial int orion_engine_preview_size(nint engine, out uint width, out uint height);

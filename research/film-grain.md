@@ -1,6 +1,7 @@
 # Film grain
 
 **Status:** implemented 2026-07-31. `engine/shaders/grain.slang`, node `grain`.
+Since 2026-12-19 the Film tab can render a stock's grain grain by grain instead, Newson's Monte Carlo in tiles at rest: [film-grain-crystal.md](film-grain-crystal.md). This node stays the Standard grain and the one shown mid-drag.
 
 ## What grain is, and what it is not
 

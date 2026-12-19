@@ -69,6 +69,8 @@ static class AgentKeys {
         ["filmBalance"] = new("switch", 0, 1, "1: the stock sees the as-shot light relative to the light it was made for, so a "
             + "daylight stock goes orange under tungsten and a tungsten stock blue in daylight, as film does; 0: every stock sees a "
             + "neutral white. The tab turns it on when a stock is first picked"),
+        ["filmGrainMode"] = new("switch", 0, 1, "the stock's grain: 0 Standard, the grainAmount noise; 1 Crystal, every grain of the emulsion "
+            + "rendered in the film's density, which takes the app seconds to tens of seconds a photo and replaces grainAmount once done"),
         ["vignetteAmount"] = new("EV", -3, 3,
             "the exposure change at the corners of the COMPOSITION, not the sensor frame: the circle is the crop's (decision #103), so it "
             + "follows a crop or a straighten and its centre is the displayed picture's centre. Negative darkens the corners, positive "

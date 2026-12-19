@@ -63,6 +63,9 @@ public sealed class FilmPanel : StackPanel {
     readonly ToggleSwitch _balance = new() {
         Content = "Film's own color balance", OnContent = null, OffContent = null,
     };
+    /// Grain: Standard, the grain node the stock sets; Crystal, every grain
+    /// rendered (research/film-grain-crystal.md, CrystalGrain).
+    readonly Segmented _grain = new(["Standard", "Crystal"], 0);
 
     static EngineModel Engine => EngineModel.Shared;
 
@@ -84,10 +87,17 @@ public sealed class FilmPanel : StackPanel {
 
         _look = new SectionPlate("Look",
             "Strength blends the film's rendering with the photograph's own. Halation is the glow light makes when it " +
-            "goes through the film and bounces back off the base: 1 is the stock as made, 0 none.",
+            "goes through the film and bounces back off the base: 1 is the stock as made, 0 none. Grain on Crystal " +
+            "renders the emulsion grain by grain, sized from the stock's datasheet; it takes seconds to render once " +
+            "the photo is still, and shows Standard grain until then.",
             new AdjustmentSlider("Strength", "film_amount", 0, 1),
             new AdjustmentSlider("Halation", "film_halation", 0, 3),
-            _balance);
+            _balance,
+            Develop.Row(8, [Develop.Note("Grain")], _grain));
+        _grain.Changed += mode => {
+            EditHistory.Label(mode == 1 ? "Crystal grain" : "Standard grain");
+            Engine.Apply(s => s.Set("film_grain_mode", mode), reread: true);
+        };
         Children.Add(_look);
 
         // In front of the lens, so they work with or without a stock.
@@ -159,5 +169,6 @@ public sealed class FilmPanel : StackPanel {
         _about.IsVisible = about.Length > 0;
         _look.IsVisible = stock != 0;
         _balance.IsChecked = Engine.Handle != 0 && Engine.Get("film_balance") != 0;
+        _grain.Selected = Engine.Handle == 0 ? 0 : (int)Engine.Get("film_grain_mode");
     }
 }
