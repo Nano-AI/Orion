@@ -34,6 +34,8 @@ static class CommandTable {
     /// What a culling key marks: the side-by-side compare's active side alone (#400), else the cull scope.
     static List<LibraryModel.Photo> Scope => SideBySide.On ? [Focused!] : LibraryModel.Shared.CullScope(Focused!);
     static bool Comparing => SideBySide.On;
+    /// Where the window draws its own buttons, Escape leaves full screen, after anything else it does.
+    static bool FullScreen => WindowButtons.Custom && App.Window?.WindowState == WindowState.FullScreen;
 
     public static IEnumerable<Command> All => [
         // View
@@ -118,7 +120,7 @@ static class CommandTable {
         // Enter also closes the path the pen is drawing (close-path): a key runs one command.
         Built("apply-crop", "Apply crop", "Enter", "OrionApp+Commands.swift", () => Cropping || Masking && Mask.CanClosePath,
               () => { if (Cropping) Shell?.Select("Light"); else Mask.ClosePath(); }),
-        Built("cancel-crop", "Cancel crop", "Escape", "OrionApp+Commands.swift", () => E.Tool != CanvasTool.None || Cropping || Comparing, Escape),
+        Built("cancel-crop", "Cancel crop", "Escape", "OrionApp+Commands.swift", () => E.Tool != CanvasTool.None || Cropping || Comparing || FullScreen, Escape),
         // The Mask tab's keys (u4); `[` `]` fold into the rotate rows, which own those keys, and Escape's armed-tool step disarms a draw.
         Built("mask-overlay", "Show mask overlay", "O", "DevelopPanels+Mask.swift", () => Masking, () => Mask.Overlay ^= true),
         Built("mask-feather-less", "Less mask feather", "Shift+OemOpenBrackets", "DevelopPanels+Mask.swift", () => Masking && Mask.Current != null, () => Feather(-0.1f)),
@@ -142,6 +144,14 @@ static class CommandTable {
         Built("check-for-updates", "Check for updates", null, "Updates.cs", () => !Updates.Packaged, Updates.CheckNow),
         Built("restart-to-update", "Restart to update", null, "Updates.cs", () => Updates.Ready != null, Updates.Restart),
         Built("feedback", "Give feedback", null, "Feedback.cs", () => true, Feedback.Give),
+
+        // Window: the buttons WindowButtons draws, and the keys Windows and Linux give a window (macOS's are its own).
+        // Alt+F4 is the system's, but an extended Win32 window greys its menu's Close, which Alt+F4 goes through.
+        Built("close-window", "Close window", WindowButtons.Custom ? "Alt+F4" : null, "WindowButtons.cs", () => App.Window != null, () => App.Window!.Close()),
+        Built("minimise-window", "Minimise", null, "WindowButtons.cs", () => App.Window != null, () => App.Window!.WindowState = WindowState.Minimized),
+        Built("maximise-window", "Maximise", null, "WindowButtons.cs", () => App.Window != null, () => WindowButtons.Toggle(App.Window!, WindowState.Maximized)),
+        Built("full-screen", "Full screen", WindowButtons.Custom ? "F11" : null, "WindowButtons.cs", () => App.Window != null,
+              () => WindowButtons.Toggle(App.Window!, WindowState.FullScreen)),
     ];
 
     static Command Built(string name, string title, string? keys, string owner, Func<bool> canRun, Action run) =>
@@ -164,11 +174,12 @@ static class CommandTable {
         else if (LibraryModel.Shared.Neighbour(E.Current, direction) is { } to) E.Step(to.Index);
     }
 
-    /// handleKey's Escape: an armed tool first, from any tab; then the crop,
-    /// reset to the whole frame, and back to Light.
+    /// handleKey's Escape: an armed tool first, from any tab; then, off the Crop
+    /// tab, full screen; then the crop, reset to the whole frame, and back to Light.
     static void Escape() {
         if (Comparing) { SideBySide.Exit(); return; }
         if (E.Tool != CanvasTool.None) { E.Tool = CanvasTool.None; return; }
+        if (!Cropping && FullScreen) { WindowButtons.Toggle(App.Window!, WindowState.FullScreen); return; }
         CropEdit.Reset();
         Shell?.Select("Light");
     }

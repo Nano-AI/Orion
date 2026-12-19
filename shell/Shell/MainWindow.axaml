@@ -6,10 +6,13 @@
         Background="{x:Static local:Palette.Ground}">
   <!-- Regions only. What goes in them is whatever Slices/ registers with [Panel]. -->
   <DockPanel>
-    <Border DockPanel.Dock="Top" Height="{x:Static local:Layout.Toolbar}"
+    <!-- The title bar too: macOS's traffic lights, or WindowButtons, sit in its left 80 px. -->
+    <Border x:Name="Toolbar" DockPanel.Dock="Top" Height="{x:Static local:Layout.Toolbar}"
             Background="{x:Static local:Palette.Panel}"
             BorderBrush="{x:Static local:Palette.Line}" BorderThickness="0,0,0,1">
-      <Grid x:Name="ToolbarHost"/>
+      <Panel x:Name="TitleBar">
+        <Grid x:Name="ToolbarHost"/>
+      </Panel>
     </Border>
     <!-- RootView: the assistant column, a leading sibling of everything below the
          toolbar; closed, it is not there at all (AssistantPanel.Toggle). -->

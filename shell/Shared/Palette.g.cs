@@ -60,6 +60,12 @@ public static class Palette {
     public static readonly IBrush FilmBase = new ImmutableSolidColorBrush(Color.FromRgb(9, 8, 7));
     /// Sprocket perforations and the rebate edge — a hole shows the light through
     public static readonly IBrush FilmHole = new ImmutableSolidColorBrush(Color.FromRgb(76, 74, 71));
+    /// The close button the window draws off macOS (WindowButtons): macOS's red, so the toolbar reads as it does on a Mac. Never anywhere else
+    public static readonly IBrush TrafficClose = new ImmutableSolidColorBrush(Color.FromRgb(255, 95, 87));
+    /// The minimise button the window draws off macOS (WindowButtons): macOS's amber
+    public static readonly IBrush TrafficMinimise = new ImmutableSolidColorBrush(Color.FromRgb(254, 188, 46));
+    /// The full-screen button the window draws off macOS (WindowButtons): macOS's green
+    public static readonly IBrush TrafficFullScreen = new ImmutableSolidColorBrush(Color.FromRgb(40, 200, 64));
 }
 
 public static class Space {

@@ -24,7 +24,6 @@ static partial class SelfTest {
         Rest(engine);   // an earlier check may have left a decode in flight
         SegmentedChecks();
         CaptureChecks();
-        CaptionCheck();
         if (engine.Handle != 0) SettleChecks(engine);
         if (engine.Handle == 0 || engine.Photos.Count < 2) return;
         int start = engine.Current;
@@ -365,15 +364,69 @@ static partial class SelfTest {
     static string? Spoken(StateButton b) => Avalonia.Automation.AutomationProperties.GetName(b) is { Length: > 0 } name ? name : b.Label;
 
     /// Only macOS leaves the toolbar room for its window buttons, so only there may it run under the title bar.
-    static void CaptionCheck() {
+    /// The toolbar is the title bar. macOS keeps its traffic lights in the toolbar's left 80 px; every other
+    /// system has no caption and gets WindowButtons there, which run their commands, and the empty toolbar
+    /// moves the window. Photo-free, so Linux's GPU-less CI runs it too.
+    static void WindowButtonChecks() {
+        bool custom = WindowButtons.Custom;
         var window = new MainWindow();
-        bool mac = OperatingSystem.IsMacOS();
+        int groups = window.FindControl<Panel>("TitleBar")!.Children.OfType<WindowButtons>().Count();
         double left = window.FindControl<Grid>("ToolbarHost")!.Margin.Left;
-        Check(window.ExtendClientAreaToDecorationsHint == mac && (left == 80) == mac
-              && window.ExtendClientAreaTitleBarHeightHint == (mac ? Layout.Toolbar : -1),
-              "the window extends into the title bar only on macOS, and only there leaves the traffic lights 80 px " +
-              $"(extends {window.ExtendClientAreaToDecorationsHint}, title bar {window.ExtendClientAreaTitleBarHeightHint}, toolbar left {left})");
+        Check(custom == (!OperatingSystem.IsMacOS() || Environment.GetEnvironmentVariable("ORION_CHROME") == "custom")
+              && (custom ? window.WindowDecorations == WindowDecorations.BorderOnly && groups == 1
+                         : window.WindowDecorations == WindowDecorations.Full && window.ExtendClientAreaTitleBarHeightHint == Layout.Toolbar && groups == 0)
+              && window.ExtendClientAreaToDecorationsHint && left == 80,
+              "off macOS the window draws its own buttons and has no caption, on macOS it keeps the traffic lights, and either way " +
+              $"they have the toolbar's left 80 px (custom {custom}, {window.WindowDecorations}, title bar {window.ExtendClientAreaTitleBarHeightHint}, " +
+              $"button groups {groups}, toolbar left {left})");
         window.Close();
+        Check(!custom || Commands.Find("close-window")!.Keys.Any(k => k.Key == Key.F4 && k.KeyModifiers == KeyModifiers.Alt)
+                         && Commands.Find("full-screen")!.Keys.Any(k => k.Key == Key.F11),
+              "where the window draws its own buttons, Alt+F4 closes it and F11 fills the screen");
+
+        // The buttons themselves, on every system: forced on, as ORION_CHROME=custom does on a Mac.
+        var owner = App.Window;
+        WindowButtons.Custom = true;
+        try {
+            window = Shell();
+            var lights = window.GetVisualDescendants().OfType<WindowButtons.Light>().ToList();
+            Check(lights.Select(l => (Avalonia.Automation.AutomationProperties.GetName(l), l.Runs))
+                        .SequenceEqual([("Close", "close-window"), ("Minimise", "minimise-window"), ("Full screen", "full-screen")])
+                  && lights.All(l => l.Focusable && l.IsTabStop && Commands.Find(l.Runs) != null),
+                  "the window's buttons are close, minimise and full screen, named, reachable from the keyboard, and each runs a registered command");
+            void Press(int i) { lights[i].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Settle(window); }
+            Press(2);
+            var full = window.WindowState;
+            Type(window, Key.Escape, PhysicalKey.Escape);
+            var escaped = window.WindowState;
+            Press(2);
+            Press(2);
+            var again = window.WindowState;
+            Press(1);
+            var minimised = window.WindowState;
+            window.WindowState = WindowState.Normal;
+            Check(full == WindowState.FullScreen && escaped == WindowState.Normal && again == WindowState.Normal && minimised == WindowState.Minimized,
+                  $"the green button fills the screen and Escape or the button again leaves it; the amber one minimises ({full}, {escaped}, {again}, {minimised})");
+
+            // Two presses on one spot: a double click, unless the spots differ (Avalonia's double-click rectangle).
+            void Twice(Point p) { for (int i = 0; i < 2; i++) { window.MouseDown(p, MouseButton.Left); window.MouseUp(p + new Vector(0, 200), MouseButton.Left); } Settle(window); }
+            Twice(At(window, Labelled(window, "Open")));   // released off the button: no click, no menu
+            var onButton = window.WindowState;
+            Twice(new Point(86, 16));   // between the lights and the toolbar's first word
+            var maximised = window.WindowState;
+            Twice(new Point(86, 28));
+            var restored = window.WindowState;
+            Check(onButton == WindowState.Normal && maximised == WindowState.Maximized && restored == WindowState.Normal,
+                  $"a double click on the empty toolbar maximises and restores the window, and one on a toolbar button does neither ({onButton}, {maximised}, {restored})");
+
+            bool closed = false;
+            window.Closed += (_, _) => closed = true;
+            Press(0);
+            Check(closed, "the red button closes the window");
+        } finally {
+            WindowButtons.Custom = custom;
+            typeof(App).GetProperty(nameof(App.Window))!.SetValue(null, owner);
+        }
     }
 
     static void ToolbarChecks(Window window) {

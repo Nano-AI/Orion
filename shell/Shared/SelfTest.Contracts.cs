@@ -70,7 +70,8 @@ static partial class SelfTest {
             "cancel-crop", "mask-overlay", "mask-feather-less", "mask-feather-more", "close-path", "remove-path-point", "delete-mask-shape", "toggle-assistant",
             "copy-mcp-setup", "approve-proposal", "reject-proposal", "check-for-updates", "restart-to-update", "feedback",
             "white-balance-selector", "white-balance-as-shot", "white-balance-auto", "white-balance-daylight", "white-balance-cloudy",
-            "white-balance-shade", "white-balance-tungsten", "white-balance-fluorescent", "white-balance-flash"];
+            "white-balance-shade", "white-balance-tungsten", "white-balance-fluorescent", "white-balance-flash",
+            "close-window", "minimise-window", "maximise-window", "full-screen"];
         var gone = registered.Where(n => Commands.Find(n) == null).ToList();
         var added = Commands.All.Select(c => c.Name).Except(registered).ToList();
         Check(gone.Count == 0 && added.Count == 0, $"the {registered.Length} commands are the frozen list (gone: {string.Join(", ", gone)}; new: {string.Join(", ", added)})");
