@@ -14,10 +14,13 @@ static partial class SelfTest {
     /// The developer's groups and order (the engine's category names them).
     static readonly (string Name, string[] Stocks)[] FilmGroups = [
         ("Colour negative", ["Portrait 400", "Vivid 100", "Portrait 800", "Golden 200", "Everyday 400", "Street 400", "Night 1600", "Pastel 400"]),
-        ("Cinema", ["Cine 500T", "Cine 800T Glow", "Cine 250D"]),
+        ("Cinema", ["Cine 500T", "Cine 800T Glow", "Cine 250D", "Vivid Cine 160T", "Cine Slide 100", "Classic Cine 500T"]),
         ("Slide", ["Slide 50", "Tungsten Slide", "Heritage 64", "Clean Slide 100", "Pro Slide 100"]),
-        ("Black & white", ["Mono 400", "Newsreel 250", "Mono 3200"]),
-        ("Infrared & experimental", ["Infrared (estimated)"]),
+        ("Black & white", ["Mono 400", "Newsreel 250", "Mono 3200", "Mono Slide 200"]),
+        ("Infrared & experimental", ["Infrared (estimated)", "Infrared Mono 400"]),
+        ("Aerial & military", ["Aerial Slide", "Aerial Negative", "Aerial Negative IV"]),
+        ("Cinema print", ["Cinema Print", "Premier Print", "Two-Strip Colour"]),
+        ("Lomography & experimental", ["Wild Colour 200", "Purple Swap", "Turquoise Swap", "Cross-Processed", "Redscale"]),
     ];
 
     static partial void FilmChecks() {
@@ -101,14 +104,29 @@ static partial class SelfTest {
         long glowing = Fingerprint(engine.Picture);
         bool picked = Stock() == glow && engine.Get("grain_amount") == grain && engine.Get("grain_size") == size
                       && engine.Get("film_glow") == glowAmount && engine.Get("film_fog") == fogAmount && LookShown()
+                      && engine.Get("film_balance") == 1
                       && EditHistory.UndoLabel == "Cine 800T Glow" && picker.Button.Label == "Cine 800T Glow" && glowing != plain;
         Commands.Run("undo");
         engine.Render(preview: false);
         bool undone = Stock() == 0 && engine.Get("grain_amount") == 0 && engine.Get("film_glow") == 0 && engine.Get("film_fog") == 0
+                      && engine.Get("film_balance") == 0
                       && Fingerprint(engine.Picture) == plain && EditHistory.UndoLabel == label;
         Commands.Run("redo");
         Check(picked && undone && Stock() == glow,
-              "picking Cine 800T Glow from the Cinema submenu sets it, its grain, glow and fog, as one undo step named for it");
+              "picking Cine 800T Glow from the Cinema submenu sets it, its grain, glow, fog and own color balance, as one undo step named for it");
+        // The own-color-balance switch shows the stamp, and turning it off is one edit that renders the neutral stock.
+        Settle(window);
+        var balance = host.GetVisualDescendants().OfType<ToggleSwitch>().First(t => t.Content as string == "Film's own color balance");
+        bool shownOn = balance.IsChecked == true && balance.IsEffectivelyVisible;
+        balance.IsChecked = false;
+        Settle(window);
+        engine.Render(preview: false);
+        bool off = engine.Get("film_balance") == 0 && Fingerprint(engine.Picture) != glowing && EditHistory.UndoLabel == "Film's own color balance";
+        Commands.Run("undo");
+        Settle(window);
+        engine.Render(preview: false);
+        Check(shownOn && off && engine.Get("film_balance") == 1 && balance.IsChecked == true && Fingerprint(engine.Picture) == glowing,
+              "the own color balance switch shows the stock's, turns it off in one undo step, and undo turns it back on");
         Pump(() => picker.Thumb.Source != null && picker.Thumb.Source == FilmPreviews.Kept(glow), seconds: 30);
         Check(picker.Thumb.Source == FilmPreviews.Kept(glow) && picker.Thumb.Source != null, "the picker's own thumbnail follows the stock");
 

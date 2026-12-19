@@ -32,7 +32,7 @@ static class PresetStore {
         ("Effects", "clarity, dehaze, shadow lift, LUT strength",
          ["clarity", "texture", "dehaze", "fusion", "lut_strength", "grain_amount", "grain_size", "vignette_amount", "vignette_field_angle"]),
         // Its own group, so a look that predates it, the built-ins among them, leaves the stock alone.
-        ("Film", "film stock, strength, halation, glow, fog", ["film_stock", "film_amount", "film_halation", "film_glow", "film_fog"]),
+        ("Film", "film stock, strength, halation, glow, fog, own colour balance", ["film_stock", "film_amount", "film_halation", "film_glow", "film_fog", "film_balance"]),
     ];
     const int CurveGroup = 3, Channels = 4;
 

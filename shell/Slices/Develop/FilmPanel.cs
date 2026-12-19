@@ -34,14 +34,35 @@ public sealed class FilmPanel : StackPanel {
         ["Newsreel 250"] = "Cine black and white on a gray base, from Kodak's Double-X 5222 curves.",
         ["Mono 3200"] = "Very fast black and white with coarse grain, from Kodak's T-Max P3200 curves.",
         ["Infrared (estimated)"] = "False-color infrared: foliage turns red. Estimated, since a RAW holds no infrared.",
+        ["Aerial Slide"] = "Punchy slide film made for aerial survey, from Kodak's Aerochrome III MS 2427 curves.",
+        ["Aerial Negative"] = "Fine-grained survey negative with no orange mask, from Kodak's Aerocolor III 2444 curves.",
+        ["Aerial Negative IV"] = "The later survey negative, cooler and grainier, from Kodak's Aerocolor IV 2460 curves.",
+        ["Vivid Cine 160T"] = "Saturated, contrasty motion-picture film for tungsten light, from Fujifilm's Eterna Vivid 160 curves.",
+        ["Cine Slide 100"] = "Clean, saturated motion-picture slide film, from Kodak's Ektachrome 100D curves.",
+        ["Classic Cine 500T"] = "Early-'90s tungsten cine negative, grainy and soft, from Kodak's EXR 500T 5298 curves.",
+        ["Cinema Print"] = "A daylight cine negative printed onto release print film and projected: dense blacks, rolled-off highlights. From Kodak's Vision3 250D and Vision 2383 curves.",
+        ["Premier Print"] = "The same negative on the premium print film, with even deeper blacks. From Kodak's Vision3 250D and Vision Premier 2393 curves.",
+        ["Wild Colour 200"] = "Experimental color negative with no orange mask, high contrast and halation, from Harman's Phoenix 200 curves.",
+        ["Mono Slide 200"] = "Black-and-white slide film with deep blacks, from Agfa's Scala 200x curves.",
+        ["Infrared Mono 400"] = "Black-and-white infrared through a deep red filter: leaves glow white, blue skies go dark. From Agfa's Aviphot Pan 400S curves; the infrared is estimated.",
+        ["Purple Swap"] = "Greens turn purple and blues turn green, as on LomoChrome Purple: a color negative with two layers' dyes swapped.",
+        ["Turquoise Swap"] = "Blue skies turn golden and warm tones turn turquoise, as on LomoChrome Turquoise: red and blue swapped.",
+        ["Cross-Processed"] = "Slide film developed as a negative: harsh contrast and bold color, from Kodak's Ektachrome E100 curves.",
+        ["Redscale"] = "Film loaded backwards and exposed through its base, so everything goes red and orange. The layers' losses are estimated.",
+        ["Two-Strip Colour"] = "Early two-color cinema: a red and a green record, printed in red-orange and blue-green.",
     };
 
     /// The develop keys Pick writes with a stock; a change to any other is an edit of the photo.
-    public static readonly string[] Stamped = ["filmStock", "grainAmount", "grainSize", "filmGlow", "filmFog"];
+    public static readonly string[] Stamped = ["filmStock", "grainAmount", "grainSize", "filmGlow", "filmFog", "filmBalance"];
 
     readonly FilmPicker _picker = new();
     readonly TextBlock _about = Develop.Note("");
     readonly StackPanel _look;
+    /// Film's own color balance: the stock sees the as-shot light against the
+    /// light it was made for. On for a stock picked fresh (Stamp).
+    readonly ToggleSwitch _balance = new() {
+        Content = "Film's own color balance", OnContent = null, OffContent = null,
+    };
 
     static EngineModel Engine => EngineModel.Shared;
 
@@ -65,7 +86,8 @@ public sealed class FilmPanel : StackPanel {
             "Strength blends the film's rendering with the photograph's own. Halation is the glow light makes when it " +
             "goes through the film and bounces back off the base: 1 is the stock as made, 0 none.",
             new AdjustmentSlider("Strength", "film_amount", 0, 1),
-            new AdjustmentSlider("Halation", "film_halation", 0, 3));
+            new AdjustmentSlider("Halation", "film_halation", 0, 3),
+            _balance);
         Children.Add(_look);
 
         // In front of the lens, so they work with or without a stock.
@@ -76,6 +98,14 @@ public sealed class FilmPanel : StackPanel {
             new AdjustmentSlider("Glow", "film_glow", 0, 1),
             new AdjustmentSlider("Fog", "film_fog", 0, 1)));
 
+        ToolTip.SetTip(_balance, "On, the film sees the light the photo was taken in, as film in a camera does: a daylight " +
+            "stock goes orange under tungsten, a tungsten stock blue in daylight. Off, every stock sees a neutral white.");
+        _balance.IsCheckedChanged += (_, _) => {
+            float on = _balance.IsChecked == true ? 1 : 0;
+            if (Engine.Handle == 0 || Engine.Get("film_balance") == on) return;
+            EditHistory.Label("Film's own color balance");
+            Engine.Set("film_balance", on);
+        };
         Engine.Opened += Show;
         Engine.ValuesChanged += Show;
         Show();
@@ -100,6 +130,10 @@ public sealed class FilmPanel : StackPanel {
     /// thumbnails and its hover preview stamp a stock the same way.
     public static void Stamp(Session s, int stock, int was) {
         s.Set("film_stock", stock);
+        // A stock picked onto a photo without one sees the light as film does;
+        // switching between stocks keeps whatever was chosen. A sidecar saved
+        // before the switch existed reads 0 and renders as it did.
+        if (was == 0 && stock != 0) s.Set("film_balance", 1);
         if (stock != 0 && DevelopFacade.orion_film_stock_grain(stock, out float amount, out float size) == 0) {
             s.Set("grain_amount", amount);
             s.Set("grain_size", size);
@@ -124,5 +158,6 @@ public sealed class FilmPanel : StackPanel {
         _about.Text = about;
         _about.IsVisible = about.Length > 0;
         _look.IsVisible = stock != 0;
+        _balance.IsChecked = Engine.Handle != 0 && Engine.Get("film_balance") != 0;
     }
 }

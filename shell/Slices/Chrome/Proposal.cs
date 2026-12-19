@@ -23,7 +23,7 @@ static partial class Proposal {
         ["fusion"] = "Shadow lift", ["gradeShadow"] = "Shadows grading", ["gradeMidtone"] = "Midtones grading",
         ["gradeHighlight"] = "Highlights grading", ["gradeBalance"] = "Grading balance", ["hueShift"] = "Color mixer hue",
         ["satShift"] = "Color mixer saturation", ["lumShift"] = "Color mixer luminance", ["blackWhite"] = "Black & white", ["bwMix"] = "Black & white mix",
-        ["filmStock"] = "Film stock", ["filmAmount"] = "Film strength", ["filmHalation"] = "Halation", ["filmGlow"] = "Glow", ["filmFog"] = "Fog", ["curve"] = "Tone curve",
+        ["filmStock"] = "Film stock", ["filmAmount"] = "Film strength", ["filmHalation"] = "Halation", ["filmGlow"] = "Glow", ["filmFog"] = "Fog", ["filmBalance"] = "Film's own color balance", ["curve"] = "Tone curve",
         ["denoiseLuma"] = "Luminance noise", ["denoiseColor"] = "Color noise", ["denoiseDetail"] = "Noise detail",
         ["denoiseNlm"] = "Non-local noise", ["denoiseSmoothness"] = "Color smoothness", ["texture"] = "Texture",
         ["sharpenAmount"] = "Sharpening", ["sharpenRadius"] = "Sharpening radius", ["sharpenMasking"] = "Sharpening masking",

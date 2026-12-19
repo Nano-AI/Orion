@@ -5,6 +5,8 @@
 
 #include "pipe/FilmModel.h"
 
+#include "pipe/HueSatMap.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -111,6 +113,37 @@ Derived derive(const Stock& s) {
             const float top = std::max(out.lut[(kLutSize - 1) * 4 + std::size_t(k)], 0.05f);
             out.scan[k] = std::max((white - kReversalContrast * top) / (top * top), 0.0f);
         }
+    }
+    return out;
+}
+
+namespace {
+/// A white of luminance 1 in linear Rec.2020, at Orion's white-balance locus.
+std::array<float, 3> whiteRgb(const WhiteBalance& wb) {
+    float x = 0.0f, y = 0.0f;
+    whitePointXy(wb, x, y);
+    const float xyz[3] = {x / y, 1.0f, (1.0f - x - y) / y};
+    static const huesat::Mat3 toRgb = huesat::invert(huesat::kRec2020ToXyzD65);
+    std::array<float, 3> rgb{};
+    for (int r = 0; r < 3; ++r)
+        rgb[r] = toRgb[r * 3] * xyz[0] + toRgb[r * 3 + 1] * xyz[1] + toRgb[r * 3 + 2] * xyz[2];
+    return rgb;
+}
+}  // namespace
+
+Stock balanced(const Stock& s, const WhiteBalance& scene) {
+    // The datasheets' "daylight" is 5500 K on the daylight locus, where
+    // Orion's Daylight preset sits; tungsten is on the Planckian.
+    const WhiteBalance design{s.designK, s.designK >= 4000.0f ? kDaylightTint : 0.0f};
+    const auto lit = whiteRgb(scene), made = whiteRgb(design);
+    Stock out = s;
+    for (int k = 0; k < 3; ++k) {
+        const float* m = s.exposure[k];
+        // The row's own response to white is kept: Redscale's green and
+        // blue rows are far below one on purpose.
+        const float own = std::max(m[0] * made[0] + m[1] * made[1] + m[2] * made[2], 1e-6f);
+        const float white = m[0] + m[1] + m[2];
+        for (int j = 0; j < 3; ++j) out.exposure[k][j] = m[j] * lit[j] * white / own;
     }
     return out;
 }

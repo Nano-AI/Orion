@@ -19,6 +19,7 @@
 #pragma once
 
 #include "pipe/FilmStocks.h"
+#include "pipe/WhiteBalance.h"
 
 #include <array>
 #include <cstdint>
@@ -64,6 +65,14 @@ struct Derived {
 [[nodiscard]] std::array<float, 3> density(const Stock&, float logH);
 
 [[nodiscard]] Derived derive(const Stock&);
+
+/// The stock exposed to `scene`, the light the photograph was taken in,
+/// instead of to a neutral white: each exposure row is weighted by that
+/// light's Rec.2020 white and divided by what the stock's own design light
+/// (`designK`) gives the layer, so the design light still exposes every layer
+/// equally and any other light tints the film as it would in a camera. Von
+/// Kries scaling in Rec.2020 (research/film-emulation.md §7).
+[[nodiscard]] Stock balanced(const Stock&, const WhiteBalance& scene);
 
 /// The table, read the way the shader reads it (linear between entries).
 [[nodiscard]] float lutAt(const Derived&, int layer, float logH);
