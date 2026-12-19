@@ -21,6 +21,7 @@ add_executable(orion-tests
     tests_linear.cpp
     tests_bw.cpp
     tests_film.cpp
+    tests_film_crystal.cpp
     tests_effects.cpp
     tests_display.cpp
     tests_device_memory.cpp

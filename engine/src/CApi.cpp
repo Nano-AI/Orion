@@ -355,6 +355,16 @@ OrionStatus orion_engine_region_busy(OrionEngine* engine, int* out_busy) {
     });
 }
 
+OrionStatus orion_engine_film_crystal_step(OrionEngine* engine, float budget_ms, float* out_progress) {
+    if (engine == nullptr || out_progress == nullptr) return ORION_ERR_BAD_ARG;
+    *out_progress = -1.0f;
+    if (!engine->impl.hasImage()) return ORION_ERR_BAD_ARG;
+    return guard(engine, [&]() -> OrionStatus {
+        *out_progress = engine->impl.crystalStep(double(budget_ms));
+        return ORION_OK;
+    });
+}
+
 void* orion_engine_region_texture(const OrionEngine* engine) {
     if (engine == nullptr || !engine->impl.hasRegion()) return nullptr;
     try {

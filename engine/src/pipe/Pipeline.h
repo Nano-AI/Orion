@@ -152,6 +152,11 @@ public:
     void resizeAux(int auxId, std::uint32_t width, std::uint32_t height);
 
     [[nodiscard]] std::uint32_t auxWidth(int auxId) const;
+    /// An auxiliary texture itself, for a kernel run outside the graph.
+    [[nodiscard]] const gpu::Texture& auxTexture(int auxId) const {
+        return *aux_.at(static_cast<std::size_t>(auxId));
+    }
+    [[nodiscard]] const std::string& shaderDir() const noexcept { return shaderDir_; }
 
     /// Binds a texture other graphs share (the grain plate, one per device) in
     /// place of this aux slot's own, and dirties its readers; null puts back

@@ -88,8 +88,12 @@ void DevelopPipeline::buildFilmNodes() {
         prev = nHaloBlur_[i];
     }
     auxFilmLut_ = pipeline_.addAuxTexture(film::kLutSize, 1, PixelFormat::RGBA32Float);
+    // Crystal grain's plate, 1x1 until it is used (DevelopCrystal.cpp).
+    auxCrystal_ = pipeline_.addAuxTexture(1, 1, PixelFormat::RGBA16Float);
     nFilm_ = pipeline_.add({"film", "filmEmulate", {nGlowFog_, nHaloBlur_[3]},
-                            PixelFormat::RGBA16Float, {}, {auxFilmLut_}, false});
+                            PixelFormat::RGBA16Float, {}, {auxFilmLut_, auxCrystal_}, false});
+    nFilmDensity_ = pipeline_.add({"film:density", "filmDensity", {nGlowFog_, nHaloBlur_[3]},
+                                   PixelFormat::RGBA16Float, {}, {auxFilmLut_}, false});
 }
 
 void DevelopPipeline::applyFilm(const Adjustments& adj, const ApplyContext& ctx) {
@@ -105,6 +109,7 @@ void DevelopPipeline::applyFilm(const Adjustments& adj, const ApplyContext& ctx)
     const bool stockMoved = ctx.first || adj.filmStock != was.filmStock || (on && !wasOn) ||
                             adj.filmBalance != was.filmBalance;
     const bool haloMoved = stockMoved || adj.filmHalation != was.filmHalation;
+    setCrystalWanted(on && adj.filmGrainMode == 1);
     if (!haloMoved && adj.filmAmount == was.filmAmount) return;
     const float halation = on ? stock->halation * std::max(adj.filmHalation, 0.0f) : 0.0f;
     const bool haloOn = halation > 0.0f;
@@ -156,7 +161,7 @@ void DevelopPipeline::applyFilm(const Adjustments& adj, const ApplyContext& ctx)
     f.blurSigma = std::min(0.1874f / std::max(stock->mtf50, 1.0f) * pxPerMm, 1.0f);
     f.kind = std::uint32_t(stock->kind);
     f.reversalContrast = film::kReversalContrast;
-    pipeline_.setParams(nFilm_, &f, sizeof f);
+    pushFilmParams(f);
 }
 
 void DevelopPipeline::applyGlowFog(const Adjustments& adj, const ApplyContext& ctx) {

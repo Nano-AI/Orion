@@ -157,6 +157,8 @@ int main(int argc, char** argv) {
     gpu(testFilmKernelGpu);
     gpu(testFilmGraphGpu);
     gpu(testFilmGlowFogGpu);
+    gpu(testFilmCrystalGpu);
+    gpu(testFilmCrystalGraphGpu);
     testWhiteBalanceNeutral();
     gpu(testWhiteBalanceAtGpu);
     gpu(testMaskRangeGpu);

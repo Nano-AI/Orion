@@ -289,6 +289,11 @@ typedef struct OrionAdjustments {
      * for (daylight or tungsten), so a tungsten stock in daylight goes blue.
      * 0: every stock sees a neutral white. research/film-emulation.md §7. */
     int   film_balance;    /* 0 or 1                     */
+    /* film_grain_mode 0 is Standard, the grain node the stock sets; 1 is
+     * Crystal, the stock's grain rendered grain by grain in the film's
+     * density (research/film-grain-crystal.md), which replaces it once
+     * orion_engine_film_crystal_step has rendered it. */
+    int   film_grain_mode; /* 0..1                       */
 
     /* The mask group: components folded left in listed order into one coverage,
      * and the local adjustment applied once through it — never twice because two
@@ -444,6 +449,18 @@ OrionStatus orion_engine_render_region(OrionEngine* engine, float x, float y,
 /* *out_busy 1 while a NO_WAIT region is still on the GPU, 0 once it is done
  * or there is none; INTERNAL when it failed there. Never waits. */
 OrionStatus orion_engine_region_busy(OrionEngine* engine, int* out_busy);
+
+/* Crystal grain (film_grain_mode 1) renders a tile at a time, between renders:
+ * each call renders tiles of the full graph's plate, one command buffer each,
+ * until budget_ms has passed (one tile at least), and returns. *out_progress
+ * is the share done; 1 when this call finished it, the full graph already
+ * rendered with it (read it with orion_engine_read_pixels or the output
+ * texture); 2 when it was in the picture before this call; -1 when the edit
+ * wants none or the frame is too small to show it.
+ * Any edit that moves the film's density puts the stock's Standard grain back
+ * until it is rendered again. An export renders it whole first. */
+OrionStatus orion_engine_film_crystal_step(OrionEngine* engine, float budget_ms,
+                                           float* out_progress);
 
 /* The region graph's output texture (id<MTLTexture>) and the part of it that
  * holds the last region: top-left out_w x out_h, as asked, capped at the

@@ -1613,3 +1613,17 @@ The curves, sensitivities, LAD, filter wavelength and the order of a film's laye
 - **Two-Strip Colour:** Portra 400's red and green rows as the two records, Double-X's curve as their negative. The filters Technicolor used are not modelled.
 - **Golden 200's Fog** set to 0 from 0.15 (§36): on a blue-sky frame it fogged the shadows teal. Glow 0.35 is kept.
 - **Dropped:** WOLFEN NC500 (no spectral sensitivity), Harman Phoenix II (no characteristic curve), Ilford SFX 200 (no characteristic curve), Rollei Infrared's own sheet (no graphs; built from Aviphot), Kodak Aerochrome III Infrared 1443 (only a summary row in AS-57), LomoChrome Metropolis and expired film (nothing published to build from).
+
+## §38 - Crystal grain's chosen constants - added 2026-12-19
+
+[film-grain-crystal.md](film-grain-crystal.md), `engine/src/pipe/FilmGrain.{h,cpp}`, `film_crystal.slang`, `DevelopCrystal.cpp`.
+The model (Newson et al. 2017's Boolean model), the intensity (Nutting 1913), the grain size (Selwyn 1935 from each sheet's rms) and the overlap correction (Matheron 1975) are sourced; these are not.
+
+- **Radius spread** σ = 0.2 of ln r, clamped at 3σ. Silver-halide grain sizes are commonly described as log-normal, and Newson's model takes log-normal radii, but no sheet prints a spread. It moves the overlap correction (1.891 at σ = 0, 2.117 at 0.2) and nothing the test measures.
+- **Opaque discs for dye layers.** A colour layer's grain is dye clouds; the discs are the opaque grains that reproduce its measured rms, not a dye cloud's size or density.
+- **One rms for three layers** wherever a sheet prints one number (every stock but Vision3 500T and its two siblings).
+- **Points per pixel**: 2/r per axis, rounded up to 32 or 64. The 64 cap is cost, not accuracy: stocks with rms under about 5 read up to 24 % over their sheets (film-grain-crystal.md §4). What would settle it: a faster renderer, or a lower-variance estimator, and the cap raised until the test's worst stock is inside 10 %.
+- **Transmittance floor** of half a point, so a fully covered pixel reads a finite density.
+- **Refused frames**: a pixel over 64 cells (the largest grain) wide, under about 3,300 pixels on the long side for the finest stock, is not rendered and stays Standard.
+- **A Poisson mean over 60** a cell is taken as 60 (exp underflows); cells hold a few grains even in the densest highlights.
+- **Grain for stocks whose sheets print none** (rows in `FilmGrain.h`): Wild Colour 200 takes Golden 200's (another ISO 200 colour negative); the cinema prints take their 250D negative's; the look-only stocks take their source stock's.

@@ -148,6 +148,32 @@ static partial class SelfTest {
         double grey = Chroma(engine.Picture);
         Check(Stock() == mono && grey < 2 && colour > grey + 5, $"Mono 400 renders the photograph gray (chroma {colour:0.0} → {grey:0.0})");
 
+        // Grain on Crystal: one undo step; the full picture keeps Standard's grain until the tiles, posted behind
+        // everything else, are done, then shows Crystal's without a render asked for; undo puts Standard back.
+        var grainMode = host.GetVisualDescendants().OfType<Segmented>().First(g => g.IsEffectivelyVisible
+            && g.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Crystal"));
+        var crystalCell = grainMode.GetVisualDescendants().OfType<StateButton>().First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Crystal"));
+        grainMode.BringIntoView();
+        Settle(window);
+        engine.Render(preview: false);
+        long standardGrain = Fingerprint(engine.Picture);
+        engine.Apply(s => s.Set("film_grain_mode", 1));   // the render the button makes, with nothing pumped after it
+        bool standardFirst = Fingerprint(engine.Picture) == standardGrain && CrystalGrain.Progress < 1;
+        engine.Apply(s => s.Set("film_grain_mode", 0));
+        var crystalClock = System.Diagnostics.Stopwatch.StartNew();
+        Click(window, crystalCell);
+        Pump(() => CrystalGrain.Progress >= 1, seconds: 300);
+        long crystalGrain = Fingerprint(engine.Picture);
+        Console.WriteLine($"note: crystal grain, Mono 400: {crystalClock.Elapsed.TotalSeconds:0.0} s from the click to the picture");
+        Check(engine.Get("film_grain_mode") == 1 && grainMode.Selected == 1 && EditHistory.UndoLabel == "Crystal grain" && standardFirst
+              && CrystalGrain.Progress >= 1 && crystalGrain != standardGrain,
+              $"Grain on Crystal is one undo step, shows Standard's grain, then Crystal's when its tiles are done ({crystalClock.Elapsed.TotalSeconds:0.0} s)");
+        Commands.Run("undo");
+        engine.Render(preview: false);
+        long reverted = Fingerprint(engine.Picture);
+        Check(engine.Get("film_grain_mode") == 0 && grainMode.Selected == 0 && reverted == standardGrain,
+              "undo puts Standard grain back, to the byte");
+
         // Strength at 0 is the photograph without the stock's rendering: only the grain is left of it.
         var strength = host.GetVisualDescendants().OfType<AdjustmentSlider>().First(s => Named(s, "Strength"));
         var track = strength.GetVisualDescendants().OfType<AnalogTrack>().First();

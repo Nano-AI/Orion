@@ -239,6 +239,8 @@ void testFilmModel();
 void testFilmKernelGpu();
 void testFilmGraphGpu();
 void testFilmGlowFogGpu();
+void testFilmCrystalGpu();
+void testFilmCrystalGraphGpu();
 void testWhiteBalanceNeutral();
 void testWhiteBalanceAtGpu();
 void testLensAutoScale();

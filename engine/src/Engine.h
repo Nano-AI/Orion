@@ -90,6 +90,13 @@ public:
     /// Renders the preview graph. Returns GPU milliseconds.
     double renderPreview();
 
+    /// Crystal grain on the full graph, a tile at a time
+    /// (`DevelopPipeline::stepCrystal`): renders the full graph first when the
+    /// density it reads is stale, and again once the plate is done, so a 1 here
+    /// means the full graph's output has it, 2 that it already had before this
+    /// call. -1: nothing to render.
+    float crystalStep(double budgetMs);
+
     // ── Region of interest (issue #22, decision #371) ─────────────────────
     //
     // A third graph, over the part of the mosaic the screen shows, decimated

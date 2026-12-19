@@ -287,6 +287,18 @@ public:
     /// previews. See research/film-grain.md and decision #81.
     void setGridStep(float step);
 
+    // ── Crystal grain (DevelopCrystal.cpp, research/film-grain-crystal.md) ──
+    /// Only the full graph renders it; any other keeps `film:density` off.
+    void setCrystalAllowed(bool on) noexcept { crystalAllowed_ = on; }
+    static constexpr float kCrystalOff = -1.0f, kCrystalNeedsRender = -2.0f;
+    /// Renders crystal grain into its plate a tile at a time, one command
+    /// buffer each, until `budgetMs` has passed (one tile at least). Returns
+    /// the share done; 1 once the plate is in the graph, which the next render
+    /// shows; kCrystalOff when the edit wants none or this frame cannot show
+    /// it; kCrystalNeedsRender when the density it reads is not current.
+    float stepCrystal(double budgetMs);
+    [[nodiscard]] bool crystalReady() const noexcept { return crystal_ == Crystal::Ready; }
+
     // ── Region of interest (issue #22, decision #371) ──────────────────────
     //
     // A graph built over a *window* of the frame rather than the whole of it:
@@ -520,6 +532,15 @@ private:
     void applySharpen(const Adjustments&, const ApplyContext&);
     void applyOutput(const Adjustments&, const ApplyContext&);
     void applyGeometry(const Adjustments&, const ApplyContext&);
+    /// Crystal grain's state changes (DevelopCrystal.cpp).
+    void setCrystalWanted(bool on);
+    void pushFilmParams(const params::Film&);
+    void dropCrystal();
+    /// A plate is only for the density it was rendered from: switched off or moved since, it is not this edit's.
+    [[nodiscard]] bool crystalStale() const {
+        return crystal_ != Crystal::Off && (!pipeline_.node(nFilmDensity_).enabled || pipeline_.nodeDirty(nFilmDensity_));
+    }
+    void crystalGrain();
 
     /// Everything both public constructors share; `linearSource_` decides
     /// what buildCaptureNodes makes of the graph's head.
@@ -578,6 +599,17 @@ private:
     int nFilm_ = -1, auxFilmLut_ = -1, nHaloDown_ = -1;
     int nHaloBlur_[4] = {-1, -1, -1, -1};
     std::uint32_t haloW_ = 0, haloH_ = 0, filmScale_ = 1;
+    /// Crystal grain: the density node, the plate, the last film block pushed,
+    /// and the edit as given, before Ready took the grain node's amount away.
+    enum class Crystal { Off, Running, Ready };
+    Crystal crystal_ = Crystal::Off;
+    bool crystalAllowed_ = false;
+    int nFilmDensity_ = -1, auxCrystal_ = -1;
+    std::uint32_t crystalRow_ = 0, crystalCol_ = 0, crystalCols_ = 16;   ///< the next tile, and its width
+    params::Film filmParams_{};
+    Adjustments userAdj_{};
+    std::unique_ptr<gpu::Library> crystalLibrary_;
+    std::unique_ptr<gpu::Kernel> crystalKernel_;
     /// Glow and Fog, ahead of the film node: the node and one chain on a
     /// grid `glowScale_` times smaller — a subsample, four box passes to
     /// Glow's narrow Gaussian, four to its wide one, four to Fog's airlight.
